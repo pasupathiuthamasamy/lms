@@ -1,0 +1,142 @@
+@page "/signup"
+@using LoanManagementSystem.Core.DTOs.Auth
+@using LoanManagementSystem.Core.Responses
+@inject AuthApiService AuthApiService
+@inject NavigationManager Nav
+
+<PageTitle>Sign Up</PageTitle>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap');
+
+    .auth-shell {
+        font-family: 'Manrope', sans-serif;
+    }
+
+    .auth-title {
+        font-family: 'Fraunces', serif;
+    }
+</style>
+
+<div class="auth-shell min-h-screen relative overflow-hidden bg-linear-to-br from-slate-50 via-indigo-50/40 to-slate-100">
+    <div class="absolute -top-36 -right-24 w-[430px] h-[430px] bg-indigo-400/20 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-32 -left-28 w-[460px] h-[460px] bg-purple-400/20 rounded-full blur-3xl"></div>
+
+    <div class="relative z-20 px-6 pt-6">
+        <a href="/" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-indigo-700 transition">
+            <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+            Back to Home
+        </a>
+    </div>
+
+    <div class="max-w-5xl mx-auto px-6 py-10 relative z-10">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div class="space-y-6">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-semibold">
+                    Customer sign-up
+                </div>
+                <h1 class="auth-title text-4xl sm:text-5xl font-bold bg-linear-to-r from-indigo-600 via-purple-600 to-indigo-700 bg-clip-text text-transparent">
+                    Start your digital loan journey
+                </h1>
+                <p class="text-slate-600 text-lg max-w-md">
+                    Create your customer account to apply for loans and manage payments in minutes.
+                </p>
+                <div class="h-1 w-24 rounded-full bg-linear-to-r from-indigo-600 to-purple-600"></div>
+                <div class="grid grid-cols-2 gap-4 text-sm text-slate-500">
+                    <div class="rounded-2xl border border-indigo-100 bg-white/70 p-4">
+                        <p class="font-semibold text-indigo-700">Fast onboarding</p>
+                        <p class="mt-2">Get verified faster with guided steps.</p>
+                    </div>
+                    <div class="rounded-2xl border border-purple-100 bg-white/70 p-4">
+                        <p class="font-semibold text-purple-700">Instant visibility</p>
+                        <p class="mt-2">Track approvals, EMIs, and schedules.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white/80 backdrop-blur-md border border-indigo-100 rounded-3xl p-8 shadow-xl">
+                <h2 class="text-2xl font-semibold text-slate-800">Create account</h2>
+                <p class="text-sm text-slate-500 mt-2">Customers only. Managers are invited by admins.</p>
+
+                <EditForm Model="SignUpModel" OnValidSubmit="HandleSignup" class="mt-6 space-y-5">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-sm text-red-600" />
+
+                    <div>
+                        <label class="text-sm font-medium text-slate-600">Full name</label>
+                        <InputText @bind-Value="SignUpModel.FullName"
+                                   class="mt-2 w-full px-4 py-3 rounded-2xl bg-indigo-50/60 border border-indigo-200 focus:ring-4 focus:ring-indigo-300/30 focus:border-indigo-500 transition" />
+                    </div>
+
+                    <div>
+                        <label class="text-sm font-medium text-slate-600">Email</label>
+                        <InputText @bind-Value="SignUpModel.Email"
+                                   type="email"
+                                   class="mt-2 w-full px-4 py-3 rounded-2xl bg-indigo-50/60 border border-indigo-200 focus:ring-4 focus:ring-indigo-300/30 focus:border-indigo-500 transition" />
+                        <ValidationMessage For="@(() => SignUpModel.Email)" class="text-xs text-red-600 mt-2" />
+                    </div>
+
+                    <div>
+                        <label class="text-sm font-medium text-slate-600">Password</label>
+                        <InputText @bind-Value="SignUpModel.Password"
+                                   type="password"
+                                   class="mt-2 w-full px-4 py-3 rounded-2xl bg-purple-50/60 border border-purple-200 focus:ring-4 focus:ring-purple-300/30 focus:border-purple-500 transition" />
+                        <ValidationMessage For="@(() => SignUpModel.Password)" class="text-xs text-red-600 mt-2" />
+                    </div>
+
+                    <div>
+                        <label class="text-sm font-medium text-slate-600">Confirm password</label>
+                        <InputText @bind-Value="SignUpModel.ConfirmPassword"
+                                   type="password"
+                                   class="mt-2 w-full px-4 py-3 rounded-2xl bg-purple-50/60 border border-purple-200 focus:ring-4 focus:ring-purple-300/30 focus:border-purple-500 transition" />
+                        <ValidationMessage For="@(() => SignUpModel.ConfirmPassword)" class="text-xs text-red-600 mt-2" />
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                    {
+                        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            @ErrorMessage
+                        </div>
+                    }
+
+                    <button type="submit"
+                            class="w-full py-3 rounded-2xl bg-linear-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white font-semibold shadow-lg shadow-indigo-500/25 hover:scale-[1.01] transition disabled:opacity-60 disabled:cursor-not-allowed"
+                            disabled="@IsBusy">
+                        @(IsBusy ? "Creating account..." : "Create account")
+                    </button>
+                </EditForm>
+
+                <p class="text-sm text-slate-500 mt-6">
+                    Already have an account?
+                    <a class="text-indigo-700 font-semibold hover:underline" href="/login">
+                        Sign in
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly SignUpRequestDto SignUpModel = new();
+    private bool IsBusy;
+    private string? ErrorMessage;
+
+    private async Task HandleSignup()
+    {
+        IsBusy = true;
+        ErrorMessage = null;
+
+        ApiResponse<LoginResponseDto> response = await AuthApiService.SignupCustomerAsync(SignUpModel);
+        if (response.Success && response.Data != null)
+        {
+            Nav.NavigateTo("/dashboard");
+        }
+        else
+        {
+            ErrorMessage = response.Error?.Message ?? "Unable to create account. Please try again.";
+        }
+
+        IsBusy = false;
+    }
+}

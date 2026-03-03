@@ -1,0 +1,427 @@
+@page "/admin/kyc"
+@using System.Globalization
+@using LoanManagementSystem.Core.DTOs.Manager
+@using LoanManagementSystem.Core.Enums
+@using LoanManagementSystem.Web.Services.Admin
+@inject NavigationManager Nav
+@inject AdminKycService KycService
+
+<div class="space-y-6">
+
+    @* KPI cards *@
+    <section class="grid gap-4 md:grid-cols-3">
+
+        @KpiCardGlow(
+            title: "Approved Customers",
+            value: ApprovedCount.ToString("N0", CultureInfo.InvariantCulture),
+            sub: "Verified successfully",
+            icon: "verified",
+            tone: KpiTone.Emerald
+        )
+
+        @KpiCardGlow(
+            title: "Pending Verifications",
+            value: PendingCount.ToString("N0", CultureInfo.InvariantCulture),
+            sub: "Needs review",
+            icon: "pending_actions",
+            tone: KpiTone.Amber
+        )
+
+        @KpiCardGlow(
+            title: "Rejected",
+            value: RejectedCount.ToString("N0", CultureInfo.InvariantCulture),
+            sub: "Needs correction",
+            icon: "cancel",
+            tone: KpiTone.Rose
+        )
+
+    </section>
+
+    @* KYC queue *@
+    <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+
+        <!-- Top bar -->
+        <div class="flex gap-3 px-4 py-3 border-b border-slate-100 sm:flex-row sm:items-center sm:justify-between">
+            <div class="items-center gap-2 shrink-0">
+                <p class="text-sm font-semibold text-slate-900 whitespace-nowrap">KYC Queue</p>
+            </div>
+
+            <div class="flex gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 w-full sm:w-auto">
+                <div class="relative w-full sm:w-80">
+                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
+                        search
+                    </span>
+                    <input class="w-full rounded-xl bg-white px-10 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                           placeholder="Search name / email..."
+                           value="@query"
+                           @oninput="OnSearchChanged" />
+                </div>
+
+                <select class="w-full sm:w-56 rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                               focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        value="@filter_string"
+                        @onchange="OnFilterChanged">
+                    <option value="all">All</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 sticky top-0 z-10">
+                    <tr class="text-left text-slate-600">
+                        <th class="px-4 py-3 font-semibold">Customer</th>
+                        <th class="px-4 py-3 font-semibold hidden sm:table-cell">Submitted</th>
+                        <th class="px-4 py-3 font-semibold hidden sm:table-cell">Status</th>
+                        <th class="px-4 py-3 font-semibold text-right">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (isLoading)
+                    {
+                        <tr>
+                            <td colspan="4" class="px-4 py-10 text-center text-slate-500">
+                                Loading KYC records...
+                            </td>
+                        </tr>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(loadError))
+                    {
+                        <tr>
+                            <td colspan="4" class="px-4 py-10 text-center text-rose-700">
+                                @loadError
+                            </td>
+                        </tr>
+                    }
+                    else if (PagedRows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4" class="px-4 py-10 text-center text-slate-500">
+                                No KYC records match your filters.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in PagedRows)
+                        {
+                            <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-slate-900 truncate">@r.CustomerName</div>
+                                    <div class="text-xs text-slate-500 truncate hidden sm:block">@r.Email</div>
+                                </td>
+
+                                <td class="px-4 py-3 hidden sm:table-cell">
+                                    <div class="font-medium text-slate-900">@r.SubmittedOn.ToString("dd MMM yyyy")</div>
+                                    <div class="text-xs text-slate-500 mt-0.5">@r.DifferenceTime</div>
+                                </td>
+
+                                <td class="px-4 py-3 hidden sm:table-cell">
+                                    <span class="@StatusPillClass(r.Status)">@r.Status</span>
+                                </td>
+
+                                <td class="px-4 py-3 text-right">
+                                    <button class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white
+                                                   hover:bg-indigo-700 shadow-sm"
+                                            @onclick="() => GoToDetails(r.CustomerId.ToString())">
+                                        <span class="material-symbols-outlined text-[18px]">visibility</span>
+                                        View
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @* Pagination bar *@
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-t border-slate-100 bg-white">
+            <div class="text-xs text-slate-600">
+                Showing <span class="font-semibold">@StartRow</span>-<span class="font-semibold">@EndRow</span>
+                of <span class="font-semibold">@TotalRows</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-900 ring-1 ring-slate-200
+                               hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        @onclick="PrevPage" disabled="@(currentPage == 1)">
+                    Prev
+                </button>
+
+                <div class="text-xs text-slate-600 px-2">
+                    Page <span class="font-semibold">@currentPage</span> / <span class="font-semibold">@TotalPages</span>
+                </div>
+
+                <button class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-900 ring-1 ring-slate-200
+                               hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        @onclick="NextPage" disabled="@(currentPage >= TotalPages)">
+                    Next
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private string query = "";
+    private string filter_string = "all";
+
+    private List<KycRow> rows = new();  
+    private bool isLoading = true;
+    private string? loadError;
+
+    private int currentPage = 1;
+    private int pageSize = 10;
+
+    private int ApprovedCount = 0;
+    private int PendingCount  = 0;
+    private int RejectedCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadKycStatsAsync();
+        await LoadKycAsync();
+    }
+
+    private async Task LoadKycAsync()
+    {
+        try
+        {
+            isLoading = true;
+            loadError = null;
+
+            var list = await KycService.GetKycDetailsAsync(filter_string);
+
+            rows = list.Select(x => new KycRow
+            {
+                CustomerId = x.User_Id,
+                CustomerName = x.FullName ?? "-",
+                Email        = x.Email ?? "-",
+                SubmittedOn  = x.SubmittedOn,
+                Status       = MapStatus(x.KycStatus),
+                DifferenceTime = x.DifferenceTime ?? ""
+            }).OrderByDescending(r => r.SubmittedOn).ToList();
+
+            
+            currentPage = 1;
+        }
+        catch (Exception)
+        {
+            rows = new();
+            loadError = "KYC records are not available right now. Please check again shortly.";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadKycStatsAsync()
+    {
+        try
+        {
+            var stats = await KycService.GetKycStatsAsync();
+            if (stats != null)
+            {
+                ApprovedCount = stats.ApprovedKycCount;
+                PendingCount = stats.PendingKycCount;
+                RejectedCount = stats.RejectedKycCount;
+            }
+        }
+        catch (Exception)
+        {
+            loadError = "KYC summary is currently unavailable.";
+        }
+    }
+
+    private async Task OnFilterChanged(ChangeEventArgs e)
+    {
+        filter_string = e.Value?.ToString() ?? "all";
+        query = "";         
+        currentPage = 1;
+        await LoadKycAsync();
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        query = e.Value?.ToString() ?? "";
+        currentPage = 1; 
+        await Task.CompletedTask;
+    }
+
+    private IEnumerable<KycRow> FilteredRows
+    {
+        get
+        {
+            IEnumerable<KycRow> q = rows;
+
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                var s = query.Trim();
+                q = q.Where(r => Contains(r.CustomerName, s) || Contains(r.Email, s));
+            }
+
+            return q;
+        }
+    }
+
+    private List<KycRow> PagedRows
+        => FilteredRows.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
+
+    private int TotalRows  => FilteredRows.Count();
+    private int TotalPages => TotalRows == 0 ? 1 : (int)Math.Ceiling(TotalRows / (double)pageSize);
+
+    private int StartRow => TotalRows == 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+    private int EndRow   => Math.Min(currentPage * pageSize, TotalRows);
+
+    private void PrevPage()
+    {
+        if (currentPage > 1) currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages) currentPage++;
+    }
+
+    private void GoToDetails(string customerId)
+        => Nav.NavigateTo($"/admin/kyc/{customerId}");
+
+    private static KycStatus MapStatus(LoanManagementSystem.Core.Enums.KycStatus status) => status switch
+    {
+        LoanManagementSystem.Core.Enums.KycStatus.Approved => KycStatus.Approved,
+        LoanManagementSystem.Core.Enums.KycStatus.Rejected => KycStatus.Rejected,
+        _ => KycStatus.Pending
+    };
+
+    private static bool Contains(string? haystack, string needle)
+        => haystack?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true;
+
+    private enum KycStatus { Pending, Approved, Rejected }
+    private enum KpiTone { Emerald, Amber, Rose }
+
+    private string StatusPillClass(KycStatus s) => s switch
+    {
+        KycStatus.Pending  => "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 bg-amber-50 text-amber-700 ring-amber-200",
+        KycStatus.Approved => "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 bg-emerald-50 text-emerald-700 ring-emerald-200",
+        KycStatus.Rejected => "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 bg-rose-50 text-rose-700 ring-rose-200",
+        _ => "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 bg-slate-50 text-slate-700 ring-slate-200",
+    };
+
+    private RenderFragment KpiCardGlow(string title, string value, string sub, string icon, KpiTone tone) => @<div>
+        @{
+            var cardClass = $"group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md {HoverRing(tone)}";
+            var glowAClass = $"absolute -top-10 -right-10 h-40 w-40 rounded-full blur-3xl {GlowA(tone)}";
+            var glowBClass = $"absolute -bottom-10 -left-10 h-40 w-40 rounded-full blur-3xl {GlowB(tone)}";
+            var topGradClass = $"absolute inset-x-0 top-0 h-1 bg-gradient-to-r {TopGrad(tone)}";
+            var titleClass = $"text-[11px] font-semibold uppercase tracking-wider {TitleTone(tone)}";
+            var iconWrapClass = $"grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm ring-1 transition group-hover:scale-105 {IconBg(tone)} {IconRing(tone)}";
+        }
+
+        <div class="@cardClass">
+            <div class="pointer-events-none absolute inset-0">
+                <div class="@glowAClass"></div>
+                <div class="@glowBClass"></div>
+                <div class="@topGradClass"></div>
+            </div>
+
+            <div class="relative p-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="@titleClass">@title</p>
+                        <p class="mt-0.5 text-[11px] text-slate-500 truncate">@sub</p>
+                    </div>
+
+                    <span class="@iconWrapClass">
+                        <span class="material-symbols-outlined text-[19px]">@icon</span>
+                    </span>
+                </div>
+
+                <div class="mt-3">
+                    <h3 class="text-2xl font-bold tracking-tight text-slate-900 leading-none truncate">@value</h3>
+                </div>
+            </div>
+        </div>
+    </div>;
+
+    private static string HoverRing(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "hover:ring-emerald-200",
+        KpiTone.Amber   => "hover:ring-amber-200",
+        KpiTone.Rose    => "hover:ring-rose-200",
+        _ => "hover:ring-slate-200"
+    };
+
+    private static string GlowA(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "bg-emerald-500/15",
+        KpiTone.Amber   => "bg-amber-500/15",
+        KpiTone.Rose    => "bg-rose-500/15",
+        _ => "bg-slate-500/10"
+    };
+
+    private static string GlowB(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "bg-emerald-500/10",
+        KpiTone.Amber   => "bg-amber-500/10",
+        KpiTone.Rose    => "bg-rose-500/10",
+        _ => "bg-slate-500/10"
+    };
+
+    private static string TopGrad(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "from-emerald-500 via-emerald-400 to-emerald-300",
+        KpiTone.Amber   => "from-amber-500 via-amber-400 to-amber-300",
+        KpiTone.Rose    => "from-rose-600 via-rose-500 to-rose-400",
+        _ => "from-slate-600 via-slate-500 to-slate-400"
+    };
+
+    private static string TitleTone(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "text-emerald-900/80",
+        KpiTone.Amber   => "text-amber-950/80",
+        KpiTone.Rose    => "text-rose-950/80",
+        _ => "text-slate-700"
+    };
+
+    private static string IconBg(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "bg-emerald-600",
+        KpiTone.Amber   => "bg-amber-500",
+        KpiTone.Rose    => "bg-rose-600",
+        _ => "bg-slate-700"
+    };
+
+    private static string IconRing(KpiTone t) => t switch
+    {
+        KpiTone.Emerald => "ring-emerald-500/25",
+        KpiTone.Amber   => "ring-amber-500/25",
+        KpiTone.Rose    => "ring-rose-500/25",
+        _ => "ring-slate-500/25"
+    };
+
+    private sealed class KycRow
+    {
+        public Guid CustomerId {get;set;}
+        public string CustomerName { get; set; } = "";
+        public string Email { get; set; } = "";
+        public DateTime SubmittedOn { get; set; }
+        public KycStatus Status { get; set; }
+        public string DifferenceTime { get; set; } = "";
+    }
+
+    private sealed class KycStatsDto
+    {
+        public int ApprovedKycCount { get; set; }
+        public int PendingKycCount { get; set; }
+        public int RejectedKycCount { get; set; }
+    }
+}

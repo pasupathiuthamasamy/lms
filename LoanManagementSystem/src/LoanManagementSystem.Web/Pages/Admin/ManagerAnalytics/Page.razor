@@ -1,0 +1,343 @@
+@page "/admin/manager-analytics"
+@using System.Net.Http.Json
+@using LoanManagementSystem.Core.DTOs.Admin
+@using LoanManagementSystem.Web.Services.Admin
+@inject AdminAnalyticsService AnalyticsService
+@inject HttpClient Http
+
+<div class="space-y-4 sm:space-y-5">
+    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+        <!-- Header -->
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h4 class="text-[15px] font-semibold text-slate-900">Manager Performance</h4>
+                    <p class="text-slate-500 text-[12px]">Overall summary and manager-wise contribution</p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200 w-full sm:w-auto">
+                    <button class="@GetViewModeButtonClass(AdminViewMode.Overall)"
+                            @onclick="() => viewMode = AdminViewMode.Overall">Overall</button>
+                    <button class="@GetViewModeButtonClass(AdminViewMode.ByManager)"
+                            @onclick="() => viewMode = AdminViewMode.ByManager">By Manager</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 sm:p-5">
+            @* Loading/Error/Empty States *@
+            @if (isLoading)
+            {
+                @if (viewMode == AdminViewMode.Overall)
+                {
+                    <div class="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
+                        @for (var i = 0; i < 5; i++)
+                        {
+                            <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm p-4 animate-pulse">
+                                <div class="h-3 w-24 rounded bg-slate-200"></div>
+                                <div class="mt-3 h-6 w-16 rounded bg-slate-200"></div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="space-y-4">
+                        <div class="grid gap-3 md:grid-cols-4">
+                            <div class="md:col-span-2 h-10 rounded-xl bg-slate-200 animate-pulse"></div>
+                            <div class="h-10 rounded-xl bg-slate-200 animate-pulse"></div>
+                            <div class="h-10 rounded-xl bg-slate-200 animate-pulse"></div>
+                        </div>
+                        <div class="space-y-2">
+                            @for (var i = 0; i < 5; i++)
+                            {
+                                <div class="h-12 rounded-xl bg-slate-200 animate-pulse"></div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm text-rose-700">
+                    @error
+                </div>
+            }
+            else if (managerPerf is null)
+            {
+                <div class="text-sm text-slate-500">No manager analytics data found.</div>
+            }
+            else if (viewMode == AdminViewMode.Overall)
+            {
+                <div class="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+                    @MetricTile("Managers", managerPerf.TotalManagers.ToString("N0"), "groups", "bg-sky-50 text-sky-700 ring-sky-200")
+                    @MetricTile("Pending KYC", managerPerf.TotalPendingKyc.ToString("N0"), "verified_user", "bg-amber-50 text-amber-700 ring-amber-200")
+                    @MetricTile("Pending Loans", managerPerf.TotalPendingLoans.ToString("N0"), "hourglass_top", "bg-rose-50 text-rose-700 ring-rose-200")
+                    @MetricTile("Approved (7D)", managerPerf.TotalLoanApprovalsWindow.ToString("N0"), "task_alt", "bg-emerald-50 text-emerald-700 ring-emerald-200")
+                    @MetricTile("Rejected (7D)", managerPerf.TotalLoanRejectionsWindow.ToString("N0"), "cancel", "bg-red-50 text-red-700 ring-red-200")
+                </div>
+            }
+            else
+            {
+                @* ByManager View with Filters *@
+                <div class="space-y-4">
+                    <div class="flex flex-wrap gap-2">
+                        @QuickFilterChip("All", "all", AllManagersCount)
+                        @QuickFilterChip("Operational Active", "active", ActiveManagersCount)
+                        @QuickFilterChip("Operational Idle", "idle", IdleManagersCount)
+                    </div>
+
+                    <div class="grid gap-3 md:grid-cols-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Search Manager</label>
+                            <input class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                                   @bind="searchTerm"
+                                   @bind:event="oninput"
+                                   placeholder="Name or email" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Activity</label>
+                            <select class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                                    @bind="activityFilter">
+                                <option value="all">All</option>
+                                <option value="active">Operational Active</option>
+                                <option value="idle">Operational Idle</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Sort</label>
+                            <select class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                                    @bind="sortMode">
+                                <option value="actions_desc">Top Actions</option>
+                                <option value="actions_asc">Low Actions</option>
+                                <option value="amount_desc">Amount High</option>
+                                <option value="amount_asc">Amount Low</option>
+                                <option value="name_asc">Name A-Z</option>
+                                <option value="name_desc">Name Z-A</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @* Small screens cards *@
+                    <div class="grid gap-3 md:hidden">
+                        @foreach (var row in PagedManagers)
+                        {
+                            <ManagerCard MobileRow="row" />
+                        }
+                    </div>
+
+                    @* Large screens table *@
+                    <div class="hidden md:block overflow-x-auto">
+                        <ManagerTable Rows="PagedManagers" />
+                    </div>
+
+                    @* Empty state for filters *@
+                    @if (!PagedManagers.Any())
+                    {
+                        <div class="rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-3 text-sm text-slate-600">
+                            No managers match the selected filters.
+                        </div>
+                    }
+
+                    @* Pagination *@
+                    @if (totalPages > 1)
+                    {
+                        <div class="mt-4 flex justify-center gap-2">
+                            <button class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200"
+                                    @onclick="PreviousPage"
+                                    disabled="@(currentPage == 1)">
+                                Previous
+                            </button>
+
+                            @for (int i = 1; i <= totalPages; i++)
+                            {
+                                <button class="px-3 py-1 rounded-lg @(i == currentPage ? "bg-indigo-500 text-white" : "bg-slate-100 hover:bg-slate-200")"
+                                        @onclick="() => ChangePage(i)">
+                                    @i
+                                </button>
+                            }
+
+                            <button class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200"
+                                    @onclick="NextPage"
+                                    disabled="@(currentPage == totalPages)">
+                                Next
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+@code {
+    private AdminManagerPerformanceDto? managerPerf;
+    private bool isLoading = true;
+    private string? error;
+    private AdminViewMode viewMode = AdminViewMode.Overall;
+
+    private string _searchTerm = string.Empty;
+    private string searchTerm
+    {
+        get => _searchTerm;
+        set { _searchTerm = value; currentPage = 1; }
+    }
+
+    private string _activityFilter = "all";
+    private string activityFilter
+    {
+        get => _activityFilter;
+        set { _activityFilter = value; currentPage = 1; }
+    }
+
+    private string _sortMode = "actions_desc";
+    private string sortMode
+    {
+        get => _sortMode;
+        set { _sortMode = value; currentPage = 1; }
+    }
+
+    private int currentPage = 1;
+    private int pageSize = 5;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling(FilteredManagers.Count / (double)pageSize));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadManagerPerformanceAsync();
+    }
+
+    private async Task LoadManagerPerformanceAsync()
+    {
+        isLoading = true;
+        error = null;
+
+        try
+        {
+            managerPerf = await AnalyticsService.GetManagerPerformanceAsync(7);
+            currentPage = 1;
+        }
+        catch (Exception ex)
+        {
+            error = $"Manager analytics are not available right now. {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private List<ManagerPerformanceRowDto> FilteredManagers
+    {
+        get
+        {
+            if (managerPerf?.Managers == null)
+            {
+                return new List<ManagerPerformanceRowDto>();
+            }
+
+            IEnumerable<ManagerPerformanceRowDto> query = managerPerf.Managers;
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(x =>
+                    x.ManagerName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                    x.Email.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+            }
+
+            query = activityFilter switch
+            {
+                "active" => query.Where(x => x.TotalActions > 0),
+                "idle" => query.Where(x => x.TotalActions == 0),
+                _ => query
+            };
+
+            query = sortMode switch
+            {
+                "actions_asc" => query.OrderBy(x => x.TotalActions).ThenBy(x => x.ManagerName),
+                "actions_desc" => query.OrderByDescending(x => x.TotalActions).ThenBy(x => x.ManagerName),
+                "name_asc" => query.OrderBy(x => x.ManagerName),
+                "name_desc" => query.OrderByDescending(x => x.ManagerName),
+                "amount_asc" => query.OrderBy(x => x.ApprovedAmount).ThenBy(x => x.ManagerName),
+                "amount_desc" => query.OrderByDescending(x => x.ApprovedAmount).ThenBy(x => x.ManagerName),
+                _ => query.OrderByDescending(x => x.TotalActions).ThenBy(x => x.ManagerName)
+            };
+
+            return query.ToList();
+        }
+    }
+
+    private IEnumerable<ManagerPerformanceRowDto> PagedManagers
+    {
+        get
+        {
+            if (currentPage > totalPages)
+            {
+                currentPage = totalPages;
+            }
+
+            return FilteredManagers
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize);
+        }
+    }
+
+    private int AllManagersCount => managerPerf?.Managers?.Count ?? 0;
+    private int ActiveManagersCount => managerPerf?.Managers?.Count(x => x.TotalActions > 0) ?? 0;
+    private int IdleManagersCount => managerPerf?.Managers?.Count(x => x.TotalActions == 0) ?? 0;
+
+    private RenderFragment QuickFilterChip(string label, string value, int count) => @<button type="button"
+        class="@ActivityChipClass(value)"
+        @onclick="@(() => SetActivityFilter(value))">
+        <span>@label</span>
+        <span class="rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-slate-300/70">@count.ToString("N0")</span>
+    </button>;
+
+    private void SetActivityFilter(string value)
+    {
+        activityFilter = value;
+    }
+
+    private string ActivityChipClass(string value)
+    {
+        var isActive = string.Equals(activityFilter, value, StringComparison.OrdinalIgnoreCase);
+        var baseClass = "inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold ring-1 transition";
+        return isActive
+            ? $"{baseClass} bg-indigo-600 text-white ring-indigo-600"
+            : $"{baseClass} bg-white text-slate-700 ring-slate-200 hover:bg-slate-50";
+    }
+
+    private string GetViewModeButtonClass(AdminViewMode mode)
+    {
+        const string baseClass = "px-3 py-1.5 text-xs font-semibold rounded-lg transition w-full sm:w-auto";
+        return viewMode == mode
+            ? $"{baseClass} bg-white text-slate-900 ring-1 ring-slate-300 shadow-sm"
+            : $"{baseClass} text-slate-600 hover:text-slate-900";
+    }
+
+    private RenderFragment MetricTile(string label, string value, string icon, string toneClass) => @<div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm p-4 min-w-0">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">@label</p>
+                <p class="mt-1 text-lg sm:text-xl font-semibold text-slate-900 truncate">@value</p>
+            </div>
+            <span class="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-xl ring-1 @toneClass shrink-0">
+                <span class="material-symbols-outlined text-[18px]">@icon</span>
+            </span>
+        </div>
+    </div>;
+
+    private void PreviousPage() => ChangePage(currentPage - 1);
+    private void NextPage() => ChangePage(currentPage + 1);
+    private void ChangePage(int page)
+    {
+        if (page >= 1 && page <= totalPages)
+        {
+            currentPage = page;
+        }
+    }
+
+    private enum AdminViewMode
+    {
+        Overall,
+        ByManager
+    }
+}

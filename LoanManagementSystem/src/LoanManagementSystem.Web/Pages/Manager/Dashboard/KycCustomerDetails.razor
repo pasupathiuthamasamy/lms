@@ -1,0 +1,726 @@
+@page "/kyc/{CustomerId}"
+@using System.Net.Http.Json
+@using LoanManagementSystem.Core.DTOs.Manager
+@using LoanManagementSystem.Core.Enums
+@using DocType = LoanManagementSystem.Core.Enums.DocumentType
+@using System.Linq
+@using LoanManagementSystem.Web.Services
+@inject NavigationManager Nav
+@inject HttpClient Http
+@inject ManagerKycService KycService
+@inject AuthStateService AuthState
+
+<div class="min-h-screen bg-slate-50">
+    <div class="mx-auto max-w-7xl px-3 sm:px-4 py-3 sm:py-4">
+
+        @if (isLoading)
+        {
+            <div class="rounded-xl bg-white ring-1 ring-slate-200 p-4 text-sm text-slate-600">Loading…</div>
+        }
+        else
+        {
+            <div class="relative">
+
+                @* sidebar *@
+                <aside class="hidden lg:block fixed inset-y-0 left-0 w-[360px] bg-indigo-600">
+                    <div class="h-full p-4">
+                        <div class="h-full rounded-2xl bg-white/10 ring-1 ring-white/15 overflow-hidden flex flex-col">
+
+                            
+                            <div class="p-4 text-white border-b border-white/10">
+                                <button class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white
+                                               ring-1 ring-white/20 hover:bg-white/25"
+                                        @onclick="GoBack">
+                                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+                                    Back
+                                </button>
+
+                                <div class="mt-4 flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wider opacity-90">Customer</p>
+                                        <p class="mt-1 text-lg font-extrabold truncate">@Safe(vm.FullName)</p>
+                                        <p class="text-[11px] opacity-90 truncate">@Safe(vm.Email)</p>
+                                    </div>
+
+                                    <div class="h-40 w-40 sm:h-48 sm:w-48 rounded-3xl overflow-hidden bg-white/15 ring-1 ring-white/25 shadow-sm grid place-items-center">
+                                        @if (!string.IsNullOrWhiteSpace(vm.ProfileImageUrl) && HasValidUrl(ToPublicUrl(vm.ProfileImageUrl)))
+                                        {
+                                            <img src="@ToPublicUrl(vm.ProfileImageUrl)" class="h-full w-full object-cover" />
+                                        }
+                                        else
+                                        {
+                                            <span class="material-symbols-outlined text-[28px]">person</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 flex items-center justify-between">
+                                    <p class="text-xs font-semibold opacity-95">KYC Status</p>
+                                    <p class="text-xs font-semibold opacity-95">@kycStatus</p>
+                                </div>
+                            </div>
+
+                            <div class="flex-1 overflow-hidden p-4 space-y-4">
+
+                                @* personal details *@
+                                <div class="rounded-2xl bg-white shadow-sm ring-1 ring-white/20 overflow-hidden">
+                                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+                                        <p class="text-sm font-bold text-slate-900">Personal Details</p>
+                                        <p class="text-xs text-slate-500 mt-0.5">Quick identifiers for cross-checking.</p>
+                                    </div>
+                                    <div class="p-4 space-y-2">
+                                        @KeyValue("Full name", Safe(vm.FullName))
+                                        @KeyValue("DOB", vm.DateOfBirth == default ? "—" : vm.DateOfBirth.ToString("dd MMM yyyy"))
+                                        @KeyValue("PAN", Safe(vm.PanNumber))
+                                        @KeyValue("Aadhaar", Safe(vm.AadhaarNumber))
+                                    </div>
+                                </div>
+
+                                @* Contact details *@
+                                <div class="rounded-2xl bg-white shadow-sm ring-1 ring-white/20 overflow-hidden">
+                                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+                                        <p class="text-sm font-bold text-slate-900">Contact</p>
+                                        <p class="text-xs text-slate-500 mt-0.5">For verification calls & updates.</p>
+                                    </div>
+                                    <div class="p-4 space-y-2">
+                                        @KeyValue("Phone", Safe(vm.Phone_Number))
+                                        @KeyValue("Email", Safe(vm.Email))
+                                    </div>
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </div>
+                </aside>
+
+                <div class="lg:hidden space-y-3">
+                    <section class="rounded-2xl bg-indigo-600 p-4 text-white shadow-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <button class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white
+                                           ring-1 ring-white/20 hover:bg-white/25"
+                                    @onclick="GoBack">
+                                <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+                                Back
+                            </button>
+                        </div>
+
+                        <div class="mt-4 flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider opacity-90">Customer</p>
+                                <p class="mt-1 text-lg font-extrabold truncate">@Safe(vm.FullName)</p>
+                                <p class="text-[11px] opacity-90 truncate">@Safe(vm.Email)</p>
+                            </div>
+                            <div class="h-40 w-40 sm:h-48 sm:w-48 rounded-3xl overflow-hidden bg-white/15 ring-1 ring-white/25 shadow-sm grid place-items-center">
+                                @if (!string.IsNullOrWhiteSpace(vm.ProfileImageUrl) && HasValidUrl(ToPublicUrl(vm.ProfileImageUrl)))
+                                {
+                                    <img src="@ToPublicUrl(vm.ProfileImageUrl)" class="h-full w-full object-cover" />
+                                }
+                                else
+                                {
+                                    <span class="material-symbols-outlined text-[28px]">person</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mt-3 grid grid-cols-2 gap-2">
+                            <div class="rounded-xl bg-white/10 ring-1 ring-white/15 p-3">
+                                <p class="text-[10px] uppercase tracking-wider opacity-90 font-semibold">DOB</p>
+                                <p class="mt-1 text-sm font-semibold">@((vm.DateOfBirth == default) ? "—" : vm.DateOfBirth.ToString("dd MMM yyyy"))</p>
+                            </div>
+                            <div class="rounded-xl bg-white/10 ring-1 ring-white/15 p-3">
+                                <p class="text-[10px] uppercase tracking-wider opacity-90 font-semibold">Phone</p>
+                                <p class="mt-1 text-sm font-semibold truncate">@Safe(vm.Phone_Number)</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <p class="text-sm font-bold text-slate-900">Identity</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Numbers must match documents.</p>
+                        </div>
+                        <div class="p-4 space-y-2">
+                            @KeyValue("PAN", Safe(vm.PanNumber))
+                            @KeyValue("Aadhaar", Safe(vm.AadhaarNumber))
+                        </div>
+                    </section>
+                </div>
+
+                @* Right content *@
+                <main class="mt-3 lg:mt-0 lg:ml-[376px] space-y-3">
+                    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-indigo-50 to-white">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Admin KYC Review</p>
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">@Safe(vm.FullName)</h3>
+                                    <p class="text-xs text-slate-500 truncate">Verify profile identity and attached documents before decision.</p>
+                                </div>
+                                <span class="@StatusPillClass(kycStatus)">@kycStatus</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
+                            <p class="text-sm font-bold text-slate-900">Customer Details</p>
+                        </div>
+
+                        <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            @InfoCard("Full Name", Safe(vm.FullName), "badge", "bg-slate-50 ring-slate-200")
+                            @InfoCard("Email", Safe(vm.Email), "mail", "bg-violet-50 ring-violet-200")
+                            @InfoCard("Phone", Safe(vm.Phone_Number), "call", "bg-sky-50 ring-sky-200")
+                            @InfoCard("Date of Birth", vm.DateOfBirth == default ? "—" : vm.DateOfBirth.ToString("dd MMM yyyy"), "cake", "bg-rose-50 ring-rose-200")
+
+                            @InfoCard("PAN Number", Safe(vm.PanNumber), "id_card", "bg-amber-50 ring-amber-200")
+                            @InfoCard("Aadhaar Number", Safe(vm.AadhaarNumber), "badge", "bg-amber-50 ring-amber-200")
+
+                            @InfoCard("Address", Safe(vm.Address), "location_on", "bg-slate-50 ring-slate-200")
+                            @InfoCard("Area", $"{Safe(vm.Place)}, {Safe(vm.District)}, {Safe(vm.State)} - {Safe(vm.Pincode)}", "map", "bg-emerald-50 ring-emerald-200")
+
+                            @InfoCard("KYC Status", Safe(kycStatus), "verified", "bg-indigo-50 ring-indigo-200")
+                        </div>
+                    </section>
+
+                    @* Documents *@
+                    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm p-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-900">Documents</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Select a document to preview (Images or PDF).</p>
+                            </div>
+                            <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
+                                @vm.Documents.Count submitted
+                            </span>
+                        </div>
+
+                        <div class="mt-3 grid gap-3 lg:grid-cols-12">
+                            <div class="lg:col-span-5">
+                                <div class="rounded-xl ring-1 ring-slate-200 overflow-hidden bg-white">
+                                    @if (vm.Documents is { Count: > 0 })
+                                    {
+                                        <div class="divide-y divide-slate-100">
+                                            @foreach (var d in vm.Documents)
+                                            {
+                                                var publicUrl = ToPublicUrl(d.DocumentUrl);
+                                                var title = d.DocumentType.ToString();
+                                                var isSelected = string.Equals(previewTitle, title, StringComparison.OrdinalIgnoreCase);
+                                                var canPreview = HasValidUrl(publicUrl);
+
+                                                <button type="button"
+                                                        class="w-full text-left px-3 py-3 hover:bg-slate-50 @SelectedRowClass(isSelected)"
+                                                        disabled="@(!canPreview)"
+                                                        @onclick="@(() => PreviewDoc(title, publicUrl))">
+                                                    <div class="flex items-center justify-between gap-3">
+                                                        <div class="min-w-0 flex items-center gap-2">
+                                                            <span class="grid h-9 w-9 place-items-center rounded-xl bg-slate-50 ring-1 ring-slate-200">
+                                                                <span class="material-symbols-outlined text-[18px] text-slate-700">@DocIcon(d.DocumentType)</span>
+                                                            </span>
+
+                                                            <div class="min-w-0">
+                                                                <p class="text-xs font-semibold text-slate-900 truncate">@d.DocumentType</p>
+                                                                <p class="text-[11px] text-slate-500 truncate">
+                                                                    @(canPreview ? GuessKind(publicUrl!) : "Missing")
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ring-1
+                                                                         @(canPreview ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-rose-50 text-rose-700 ring-rose-200")">
+                                                                <span class="material-symbols-outlined text-[14px]">
+                                                                    @(canPreview ? "check" : "close")
+                                                                </span>
+                                                                @(canPreview ? "Available" : "Missing")
+                                                            </span>
+
+                                                            <span class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200">
+                                                                View
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="bg-slate-50 px-4 py-6 text-center">
+                                            <p class="text-sm font-semibold text-slate-700">No documents submitted</p>
+                                            <p class="text-xs text-slate-500 mt-1">Ask customer to upload Aadhaar/PAN (image or PDF).</p>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Preview -->
+                            <div class="lg:col-span-7">
+                                <div class="rounded-xl bg-slate-50 ring-1 ring-slate-200 p-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-slate-900">Preview</p>
+                                            <p class="text-[11px] text-slate-500 truncate">@previewTitle</p>
+                                        </div>
+
+                                        @if (HasValidUrl(previewUrl))
+                                        {
+                                            <div class="flex items-center gap-2">
+                                                <a class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-slate-900
+                                                          ring-1 ring-slate-200 hover:bg-slate-50"
+                                                   href="@previewUrl" target="_blank" rel="noopener">
+                                                    <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                                                    Open
+                                                </a>
+
+                                                <button class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-slate-900
+                                                               ring-1 ring-slate-200 hover:bg-slate-50"
+                                                        @onclick="@(() => OpenDocViewer(previewTitle, previewUrl))">
+                                                    <span class="material-symbols-outlined text-[16px]">open_in_full</span>
+                                                    Fullscreen
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    <div class="mt-3">
+                                        @if (HasValidUrl(previewUrl))
+                                        {
+                                            <div class="rounded-xl bg-white ring-1 ring-slate-200 overflow-hidden">
+                                                @if (IsLikelyImage(previewUrl!))
+                                                {
+                                                    <img src="@previewUrl" class="w-full max-h-[62vh] object-contain" />
+                                                }
+                                                else if (IsLikelyPdf(previewUrl!))
+                                                {
+                                                    <iframe src="@previewUrl" class="w-full h-[62vh]" title="PDF preview"></iframe>
+                                                }
+                                                else
+                                                {
+                                                    <iframe src="@previewUrl" class="w-full h-[62vh]"></iframe>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="h-[320px] rounded-xl bg-white ring-1 ring-slate-200 grid place-items-center">
+                                                <div class="text-center px-6">
+                                                    <span class="material-symbols-outlined text-slate-400 text-[44px]">description</span>
+                                                    <p class="mt-2 text-sm font-semibold text-slate-700">Select a document</p>
+                                                    <p class="mt-1 text-xs text-slate-500">Pick a document from the list to preview here.</p>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    @if (!IsAdminRoute)
+                    {
+                        <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                            <div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
+                                <p class="text-sm font-bold text-slate-900">Decision</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Approve or reject after reviewing documents.</p>
+                            </div>
+
+                            <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+
+                                <div class="flex gap-2 w-full sm:w-auto">
+                                    <button class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm
+                                                @(CanTakeDecision
+                                                        ? "bg-emerald-600 hover:bg-emerald-700"
+                                                        : "bg-emerald-400/60 cursor-not-allowed opacity-60")"
+                                            disabled="@(!CanTakeDecision)"
+                                            @onclick="@(() => AskConfirm("approve"))">
+                                        <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                                        Approve
+                                    </button>
+
+                                    <button class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm
+                                                @(CanTakeDecision
+                                                        ? "bg-rose-600 hover:bg-rose-700"
+                                                        : "bg-rose-400/60 cursor-not-allowed opacity-60")"
+                                            disabled="@(!CanTakeDecision)"
+                                            @onclick="@(() => AskConfirm("reject"))">
+                                        <span class="material-symbols-outlined text-[18px]">gavel</span>
+                                        Reject
+                                    </button>
+                            </div>
+
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(msg))
+                            {
+                                <div class="px-4 pb-4">
+                                    <div class="rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-3 text-sm text-slate-700">
+                                        @msg
+                                    </div>
+                                </div>
+                            }
+                        </section>
+                    }
+
+                    <div class="h-2"></div>
+                </main>
+            </div>
+
+            @* Confirm Modal *@
+            @if (!IsAdminRoute && showConfirm)
+            {
+                <div class="fixed inset-0 z-50 bg-black/50 p-3 sm:p-4 grid place-items-center">
+                    <div class="w-full max-w-lg rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+                        <div class="p-4 border-b border-slate-200">
+                            <p class="text-sm font-bold text-slate-900">Confirm</p>
+                            <p class="mt-2 text-sm text-slate-700">@confirmText</p>
+                        </div>
+
+                        @if (confirmActionType == "reject")
+                        {
+                            <div class="p-4">
+                                <label class="block text-xs font-semibold text-slate-700">Remarks (required)</label>
+                                <textarea class="mt-2 w-full min-h-[96px] rounded-xl bg-white ring-1 ring-slate-200 p-3 text-sm text-slate-900
+                                                 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                                          placeholder="Explain why you are rejecting (mismatch, unclear, wrong name, etc.)"
+                                          @bind="rejectRemarks"></textarea>
+                                @if (!string.IsNullOrWhiteSpace(rejectError))
+                                {
+                                    <p class="mt-2 text-xs font-semibold text-rose-700">@rejectError</p>
+                                }
+                            </div>
+                        }
+
+                        <div class="p-4 border-t border-slate-200 flex justify-end gap-2">
+                            <button class="inline-flex items-center justify-center rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-200"
+                                    @onclick="CloseConfirm">
+                                Cancel
+                            </button>
+
+                            <button class="inline-flex items-center justify-center rounded-xl @(confirmActionType=="approve" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700") px-4 py-2 text-sm font-semibold text-white"
+                                    @onclick="ConfirmAction">
+                                Yes, continue
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (showDocViewer && HasValidUrl(docUrl))
+            {
+                <div class="fixed inset-0 z-50 bg-black/70 p-3 sm:p-6 grid place-items-center">
+                    <div class="w-full max-w-6xl rounded-2xl bg-white ring-1 ring-slate-200 shadow-2xl overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900 truncate">Document Viewer</p>
+                                <p class="text-xs text-slate-500 truncate">@docTitle</p>
+                            </div>
+                            <button class="inline-flex items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-900 ring-1 ring-slate-200 hover:bg-slate-200"
+                                    @onclick="CloseDocViewer">
+                                Close
+                            </button>
+                        </div>
+
+                        <div class="p-3 sm:p-4 bg-slate-100">
+                            <div class="rounded-xl bg-white ring-1 ring-slate-200 overflow-hidden">
+                                @if (IsLikelyImage(docUrl!))
+                                {
+                                    <img src="@docUrl" class="w-full max-h-[78vh] object-contain" />
+                                }
+                                else if (IsLikelyPdf(docUrl!))
+                                {
+                                    <iframe src="@docUrl" class="w-full h-[78vh]" title="Document preview"></iframe>
+                                }
+                                else
+                                {
+                                    <iframe src="@docUrl" class="w-full h-[78vh]"></iframe>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string CustomerId { get; set; } = "";
+    private bool isLoading = true;
+    private string? loadError;
+    private string msg = "";
+    private KycDetailsDto vm = new() { Documents = new List<DocumentDto>() };
+    private string previewTitle = "—";
+    private string? previewUrl;
+    private string kycStatus = "Pending";
+    private bool showConfirm;
+    private string confirmActionType = "";
+    private string confirmText = "";
+    private string rejectRemarks = "";
+    private string? rejectError;
+    private bool showDocViewer;
+    private string docTitle = "";
+    private string? docUrl;
+    private string? profile_url;
+    private bool IsAdminRoute => new Uri(Nav.Uri).AbsolutePath.ToLowerInvariant().StartsWith("/admin/kyc/");
+    private bool CanTakeDecision =>
+        string.Equals(kycStatus?.Trim(), "Pending", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(kycStatus?.Trim(), "InProgress", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Console.WriteLine("inside load async");
+            isLoading = true;
+            loadError = null;
+            msg = "";
+
+            if (string.IsNullOrWhiteSpace(CustomerId))
+            {
+                loadError = "CustomerId is missing in the URL.";
+                return;
+            }
+
+            var result = await KycService.GetCustomerKycAsync(CustomerId);
+
+            if (result is null)
+            {
+                loadError = "KYC details not found (service returned empty data).";
+                return;
+            }
+
+            vm = result;
+            vm.Documents ??= new List<DocumentDto>();
+            kycStatus = vm.kycStatus.ToString();
+
+            profile_url= ToPublicUrl(vm.ProfileImageUrl);
+
+            var aad = ToPublicUrl(vm.Documents.FirstOrDefault(d => d.DocumentType == DocType.AadhaarCard)?.DocumentUrl);
+            var pan = ToPublicUrl(vm.Documents.FirstOrDefault(d => d.DocumentType == DocType.PanCard)?.DocumentUrl);
+
+            Console.WriteLine(profile_url);
+            Console.WriteLine(aad);
+            Console.WriteLine(pan);
+
+            if (HasValidUrl(aad))
+                PreviewDoc(DocType.AadhaarCard.ToString(), aad);
+            else if (HasValidUrl(pan))
+                PreviewDoc(DocType.PanCard.ToString(), pan);
+            else
+            {
+                previewTitle = "—";
+                previewUrl = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            loadError = $"Failed to load: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Reload() => await LoadAsync();
+    private void GoBack()
+    {
+        var path = new Uri(Nav.Uri).AbsolutePath.ToLowerInvariant();
+        if (path.StartsWith("/admin/kyc/"))
+        {
+            Nav.NavigateTo("/admin/kyc");
+            return;
+        }
+
+        Nav.NavigateTo("/manager/dashboard?view=kyc");
+    }
+
+    private void PreviewDoc(string title, string? url)
+    {
+        previewTitle = title;
+        previewUrl = url;
+    }
+
+    private void OpenDocViewer(string title, string? url)
+    {
+        docTitle = title;
+        docUrl = url;
+        showDocViewer = true;
+    }
+
+    private void CloseDocViewer()
+    {
+        showDocViewer = false;
+        docTitle = "";
+        docUrl = null;
+    }
+
+    private void AskConfirm(string action)
+    {
+        confirmActionType = action;
+        showConfirm = true;
+        rejectError = null;
+
+        if (action == "approve")
+        {
+            confirmText = "Are you sure you want to APPROVE this customer's KYC? This should be done only after verifying all documents.";
+        }
+        else
+        {
+            confirmText = "Are you sure you want to REJECT this customer's KYC? Please provide remarks.";
+            rejectRemarks = "";
+        }
+    }
+
+    private void CloseConfirm()
+    {
+        showConfirm = false;
+        confirmActionType = "";
+        confirmText = "";
+        rejectRemarks = "";
+        rejectError = null;
+    }
+
+    private async Task ConfirmAction()
+    {
+        try
+        {
+            rejectError = null;
+            msg = "";
+
+            var dto = new KycResponseDto
+            {
+                UserId = Guid.Parse(CustomerId),
+                ManagerId = Guid.TryParse(AuthState.State.UserId, out var mid) ? mid : Guid.Empty,
+                Remarks = rejectRemarks ?? ""
+            };
+
+            if (confirmActionType == "approve")
+            {
+                Console.WriteLine(dto.UserId);
+                Console.WriteLine(dto.ManagerId);
+                await KycService.ApproveAsync(dto);
+
+                kycStatus = "Approved";
+                msg = "KYC Approved successfully.";
+                CloseConfirm();
+                return;
+            }
+
+            if (confirmActionType == "reject")
+            {
+                if (string.IsNullOrWhiteSpace(dto.Remarks) || dto.Remarks.Trim().Length < 5)
+                {
+                    rejectError = "Please enter a short remark (min 5 characters).";
+                    return;
+                }
+
+                await KycService.RejectAsync(dto);
+
+                kycStatus = "Rejected";
+                msg = $"KYC Rejected. Remarks: {dto.Remarks.Trim()}";
+                CloseConfirm();
+                return;
+            }
+
+            CloseConfirm();
+        }
+        catch (Exception ex)
+        {
+            msg = $"Action failed: {ex.Message}";
+        }
+    }
+
+    private static bool IsLikelyImage(string url)
+    {
+        var u = url.ToLowerInvariant();
+        return u.EndsWith(".png") || u.EndsWith(".jpg") || u.EndsWith(".jpeg") || u.EndsWith(".webp");
+    }
+
+    private static bool IsLikelyPdf(string url) => url.ToLowerInvariant().EndsWith(".pdf");
+
+    private static string GuessKind(string url)
+        => IsLikelyImage(url) ? "Image" : IsLikelyPdf(url) ? "PDF" : "File";
+
+    private static bool HasValidUrl(string? url)
+        => !string.IsNullOrWhiteSpace(url) && IsValidHttpUrl(url);
+
+    private static bool IsValidHttpUrl(string url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var u)
+           && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+
+
+    private string? ToPublicUrl(string? normalizedPath)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedPath)) return null;
+
+        if (Http.BaseAddress is null) return null;
+
+        if (Uri.TryCreate(normalizedPath, UriKind.Absolute, out var abs) &&
+            (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps))
+        {
+            return abs.ToString();
+        }
+
+        var rel = normalizedPath.Replace('\\', '/');
+        if (!rel.StartsWith("/")) rel = "/" + rel;
+
+        return new Uri(Http.BaseAddress, rel.TrimStart('/')).ToString();
+    }
+
+    private string StatusPillClass(string? status)
+    {
+        status = (status ?? "").Trim().ToLowerInvariant();
+
+        return status switch
+        {
+            "approved" => "inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200",
+            "rejected" => "inline-flex items-center rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200",
+            _ => "inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200"
+        };
+    }
+
+    private static string Safe(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
+
+    private string DocIcon(DocType type) => type switch
+    {
+        DocType.AadhaarCard => "badge",
+        DocType.PanCard => "id_card",
+        _ => "description"
+    };
+
+    private RenderFragment KeyValue(string k, string v) => @<div class="flex items-start justify-between gap-3 py-1.5">
+        <span class="text-[11px] font-semibold text-slate-600">@k</span>
+        <span class="text-xs font-semibold text-slate-900 text-right break-words">@v</span>
+    </div>;
+
+    private RenderFragment ContactCard(string label, string value, string icon, string tone) => @<div class="rounded-2xl ring-1 p-4 @tone">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">@label</p>
+                <p class="mt-1 text-sm font-semibold text-slate-900 break-words">@value</p>
+            </div>
+            <span class="grid h-10 w-10 place-items-center rounded-2xl bg-white/70 ring-1 ring-slate-200 text-slate-700">
+                <span class="material-symbols-outlined text-[20px]">@icon</span>
+            </span>
+        </div>
+    </div>;
+
+    private RenderFragment InfoCard(string label, string value, string icon, string tone) => @<div class="rounded-2xl ring-1 p-4 @tone">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">@label</p>
+                <p class="mt-1 text-sm font-semibold text-slate-900 break-words">@value</p>
+            </div>
+            <span class="grid h-10 w-10 place-items-center rounded-2xl bg-white/70 ring-1 ring-slate-200 text-slate-700">
+                <span class="material-symbols-outlined text-[20px]">@icon</span>
+            </span>
+        </div>
+    </div>;
+
+    private static string SelectedRowClass(bool isSelected) => isSelected ? "bg-indigo-50 ring-inset ring-1 ring-indigo-200" : "";
+
+}

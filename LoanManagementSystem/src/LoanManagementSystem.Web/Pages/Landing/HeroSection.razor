@@ -1,0 +1,120 @@
+@implements IDisposable
+
+<section class="relative overflow-hidden text-white min-h-[500px] h-[calc(86vh-80px)]">
+    <div class="absolute inset-0 bg-indigo-950">
+        @for (int i = 0; i < Slides.Count; i++)
+        {
+            <img src="@Slides[i].Image"
+                 alt="Loan management hero image @(i + 1)"
+                 class="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ease-in-out @(i == currentIndex ? "opacity-100" : "opacity-0")" />
+        }
+    </div>
+
+    <div class="absolute inset-0 bg-gradient-to-r from-indigo-950/80 via-indigo-900/45 to-violet-900/25"></div>
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.20),transparent_48%)]"></div>
+
+    <div class="relative z-10 h-full max-w-7xl mx-auto px-6 py-6 flex flex-col items-center justify-center text-center">
+        <div class="w-full max-w-3xl">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/35 text-sm font-semibold">
+                Digital Loan Management System
+            </div>
+
+            <div class="mt-6 flex flex-wrap justify-center gap-4">
+                <a href="/signup"
+                   class="px-8 py-3 bg-white text-indigo-700 rounded-xl font-semibold hover:bg-indigo-50 transition shadow-lg shadow-indigo-900/20">
+                    Get Started
+                </a>
+
+                <a href="#features"
+                   class="px-8 py-3 border border-white/60 rounded-xl font-semibold hover:bg-white/10 transition">
+                    Learn More
+                </a>
+            </div>
+
+            <div class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                <div class="rounded-xl bg-white/15 border border-white/30 backdrop-blur-sm px-4 py-3">
+                    <p class="text-2xl font-extrabold">@($"{DisplayedLoans:N0}+")</p>
+                    <p class="text-xs text-indigo-100/90 uppercase tracking-wide">Loans Processed</p>
+                </div>
+
+                <div class="rounded-xl bg-white/15 border border-white/30 backdrop-blur-sm px-4 py-3">
+                    <p class="text-2xl font-extrabold">@($"{DisplayedApprovals:N0}+")</p>
+                    <p class="text-xs text-indigo-100/90 uppercase tracking-wide">Daily Approvals</p>
+                </div>
+
+                <div class="rounded-xl bg-white/15 border border-white/30 backdrop-blur-sm px-4 py-3">
+                    <p class="text-2xl font-extrabold">&lt; 3 min</p>
+                    <p class="text-xs text-indigo-100/90 uppercase tracking-wide">Avg Decision Time</p>
+                </div>
+            </div>
+
+            <p class="mt-4 text-sm text-indigo-100/90 font-medium">
+                Proudly trusted by high-growth lending teams.
+            </p>
+        </div>
+    </div>
+</section>
+
+@code {
+    private int currentIndex = 0;
+    private System.Threading.Timer? slideTimer;
+    private System.Threading.Timer? counterTimer;
+
+    private int DisplayedLoans = 0;
+    private int DisplayedApprovals = 0;
+
+    private const int TargetLoans = 45000;
+    private const int TargetApprovals = 3200;
+
+    private readonly List<SlideModel> Slides = new()
+    {
+        new SlideModel { Image = "images/landingpics/slide1.png" },
+        new SlideModel { Image = "images/landingpics/slide2.png" },
+        new SlideModel { Image = "images/landingpics/slide3.png" },
+        new SlideModel { Image = "images/landingpics/slide4.png" },
+        new SlideModel { Image = "images/landingpics/slide5.png" }
+    };
+
+    protected override void OnInitialized()
+    {
+        slideTimer = new System.Threading.Timer(_ =>
+        {
+            currentIndex = (currentIndex + 1) % Slides.Count;
+            InvokeAsync(StateHasChanged);
+        }, null, 4500, 4500);
+
+        counterTimer = new System.Threading.Timer(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                DisplayedLoans = StepTowards(DisplayedLoans, TargetLoans, 900);
+                DisplayedApprovals = StepTowards(DisplayedApprovals, TargetApprovals, 80);
+
+                if (DisplayedLoans >= TargetLoans && DisplayedApprovals >= TargetApprovals)
+                {
+                    counterTimer?.Dispose();
+                    counterTimer = null;
+                }
+
+                StateHasChanged();
+            });
+        }, null, 0, 40);
+    }
+
+    private static int StepTowards(int current, int target, int step)
+    {
+        if (current >= target) return target;
+        return Math.Min(current + step, target);
+    }
+
+    public void Dispose()
+    {
+        slideTimer?.Dispose();
+        counterTimer?.Dispose();
+    }
+
+    public sealed class SlideModel
+    {
+        public string Image { get; set; } = string.Empty;
+    }
+}

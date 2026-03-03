@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LoanManagementSystem.Api/LoanManagementSystem.Api.csproj" />
+    <Project Path="src/LoanManagementSystem.Core/LoanManagementSystem.Core.csproj" />
+    <Project Path="src/LoanManagementSystem.Web/LoanManagementSystem.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LoanManagementSystem.Api.XUnitTests/LoanManagementSystem.Api.XUnitTests.csproj" />
+    <Project Path="tests/LoanManagementSystem.Api.NunitTests/LoanManagementSystem.Api.NunitTests.csproj" />
+  </Folder>
+</Solution>

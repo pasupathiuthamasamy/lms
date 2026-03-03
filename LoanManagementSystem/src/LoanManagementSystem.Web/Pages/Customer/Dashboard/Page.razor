@@ -1,0 +1,611 @@
+@page "/dashboard"
+@using LoanManagementSystem.Core.DTOs
+@using LoanManagementSystem.Core.DTOs.Loan
+@using LoanManagementSystem.Core.DTOs.User
+@inject DashboardService DashboardService
+@inject NavigationManager Nav
+@inject AuthStateService AuthState
+
+<NavMenu />
+
+<div class="min-h-screen py-10 px-4 md:px-8 lg:px-10 bg-[radial-gradient(circle_at_8%_10%,rgba(99,102,241,0.16)_0%,transparent_34%),radial-gradient(circle_at_90%_8%,rgba(147,51,234,0.14)_0%,transparent_30%),linear-gradient(180deg,#f5f7ff_0%,#eef2ff_100%)] text-slate-900">
+
+    <div class="max-w-7xl mx-auto space-y-8">
+
+        <section class="relative overflow-hidden rounded-3xl p-8 md:p-12 shadow-xl bg-gradient-to-br from-white/95 via-indigo-50/90 to-purple-50/80 border border-indigo-200">
+            <div class="absolute -top-20 -left-20 w-56 h-56 rounded-full blur-md bg-gradient-to-br from-indigo-600/30 to-indigo-300/20 animate-pulse"></div>
+            <div class="absolute -bottom-24 -right-20 w-64 h-64 rounded-full blur-md bg-gradient-to-br from-purple-500/30 to-indigo-200/20 animate-pulse"></div>
+
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div class="lg:col-span-7">
+                    <p class="text-xs md:text-sm tracking-[0.18em] font-semibold text-indigo-700 uppercase">
+                        Customer Loan Dashboard
+                    </p>
+
+                    <h1 class="mt-3 text-3xl md:text-5xl font-extrabold leading-tight bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 bg-clip-text text-transparent">
+                        Track your loans with confidence and clarity.
+                    </h1>
+
+                    <p class="mt-4 text-slate-600 text-base md:text-lg max-w-2xl">
+                        View your loan status, outstanding balance, and repayment progress in one place.
+                    </p>
+
+                    <div class="mt-7 flex flex-wrap gap-3">
+                        <a href="/loan-products"
+                           class="inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-lg shadow-indigo-300/40 hover:shadow-xl hover:shadow-purple-300/40 hover:-translate-y-1 transition">
+                            Apply for New Loan
+                        </a>
+
+                        <a href="/profile"
+                           class="inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 hover:border-indigo-300 transition">
+                            View Profile
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5">
+                    <div class="bg-white/90 border border-indigo-200 rounded-2xl p-5 shadow-lg shadow-indigo-100">
+                        <p class="text-sm font-semibold text-slate-700">Portfolio Snapshot</p>
+
+                        <div class="mt-4 space-y-4">
+                            <div>
+                                <div class="flex justify-between text-sm text-slate-600">
+                                    <span>Active Loans</span>
+                                    <span class="font-semibold text-slate-900">@ActiveLoans</span>
+                                </div>
+                                <div class="h-2 bg-indigo-200 rounded-full mt-2 overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full transition-all duration-700" style="width:@GetHeroMeterWidth(ActiveLoans)"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-sm text-slate-600">
+                                    <span>Pending Approvals</span>
+                                    <span class="font-semibold text-slate-900">@PendingApprovals</span>
+                                </div>
+                                <div class="h-2 bg-indigo-200 rounded-full mt-2 overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-purple-500 to-indigo-300 rounded-full transition-all duration-700" style="width:@GetHeroMeterWidth(PendingApprovals)"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="bg-white border border-indigo-200 rounded-2xl p-6 shadow-md shadow-indigo-100 hover:shadow-xl hover:shadow-indigo-200/70 hover:-translate-y-1 transition duration-300">
+                <p class="text-xs uppercase font-bold tracking-wider text-slate-500">Active Loans</p>
+                <p class="mt-2 text-3xl font-extrabold">@ActiveLoans</p>
+                <p class="text-sm text-slate-500 mt-1">Currently under repayment</p>
+            </div>
+
+            <div class="bg-white border border-indigo-200 rounded-2xl p-6 shadow-md shadow-indigo-100 hover:shadow-xl hover:shadow-indigo-200/70 hover:-translate-y-1 transition duration-300">
+                <p class="text-xs uppercase font-bold tracking-wider text-slate-500">Total Outstanding</p>
+                <p class="mt-2 text-3xl font-extrabold">Rs @TotalOutstanding.ToString("N0")</p>
+                <p class="text-sm text-slate-500 mt-1">Total amount pending</p>
+            </div>
+
+            <div class="bg-white border border-indigo-200 rounded-2xl p-6 shadow-md shadow-indigo-100 hover:shadow-xl hover:shadow-indigo-200/70 hover:-translate-y-1 transition duration-300">
+                <p class="text-xs uppercase font-bold tracking-wider text-slate-500">Pending Approvals</p>
+                <p class="mt-2 text-3xl font-extrabold">@PendingApprovals</p>
+                <p class="text-sm text-slate-500 mt-1">Applications in process</p>
+            </div>
+        </section>
+
+       <section class="relative overflow-hidden rounded-2xl 
+                border border-indigo-300 
+                bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-500 
+                shadow-lg shadow-indigo-300/60">
+
+   
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.25)_0%,transparent_30%)]"></div>
+
+   
+    <div class="relative py-3 overflow-hidden">
+
+        <div class="whitespace-nowrap animate-[marquee_25s_linear_infinite]">
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                🚀 Instant Loan Approvals in Minutes — No Long Waiting!
+            </span>
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                💰 Low Interest Rates with Transparent Charges — No Hidden Fees!
+            </span>
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                ⚡ Get Funds Directly  — Fast & Secure!
+            </span>
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                📈 Flexible EMIs That Fit Your Budget — Stress-Free Repayment!
+            </span>
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                🔒 100% Secure Digital Process — Apply Anytime, Anywhere!
+            </span>
+
+         
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                🚀 Instant Loan Approvals in Minutes — No Long Waiting!
+            </span>
+
+            <span class="mx-10 text-white text-sm md:text-base font-semibold tracking-wide">
+                💰 Low Interest Rates with Transparent Charges — No Hidden Fees!
+            </span>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+        <section class="space-y-6">
+            @if (PaginatedLoans != null && PaginatedLoans.Any())
+            {
+                @foreach (var loan in PaginatedLoans)
+                {
+                    <article class="bg-white/90 border border-indigo-200 rounded-2xl p-6 shadow-md shadow-indigo-100">
+                        <div class="flex flex-col md:flex-row md:justify-between gap-4">
+                            <div>
+                                <h3 class="text-2xl font-bold text-slate-900">@loan.LoanType</h3>
+                                <p class="text-sm text-slate-600 mt-1">Applied on @loan.CreatedAt.ToLongDateString()</p>
+                            </div>
+
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border @(loan.Status == "Active" ? "bg-green-100 text-green-700 border-green-300" : loan.Status == "In Progress" ? "bg-indigo-100 text-indigo-700 border-indigo-300" : loan.Status == "Rejected" ? "bg-rose-100 text-rose-700 border-rose-300" : loan.Status == "Closed" ? "bg-slate-200 text-slate-700 border-slate-300" : "bg-yellow-100 text-yellow-700 border-yellow-300")">
+                                @loan.Status
+                            </span>
+                        </div>
+
+                        <div class="mt-10 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/70 p-4 md:p-6 shadow-inner shadow-indigo-100/70">
+                            <div class="flex items-center justify-between mb-4">
+                                <p class="text-xs md:text-sm font-semibold text-indigo-700 tracking-wide uppercase">Application Timeline</p>
+                                <span class="inline-flex items-center rounded-full bg-indigo-100 text-indigo-700 text-[11px] md:text-xs font-bold px-3 py-1">
+                                    @GetProgressWidth(loan.Status) Complete
+                                </span>
+                            </div>
+
+                            <div class="relative pt-2">
+                                <div class="absolute top-7 left-0 right-0 h-2 rounded-full bg-indigo-100"></div>
+                                <div class="absolute top-7 left-0 h-2 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-500 transition-all duration-1000 shadow-md shadow-indigo-300/70" style="width:@GetProgressWidth(loan.Status)"></div>
+                                <div class="absolute top-7 left-0 h-2 w-full rounded-full bg-[linear-gradient(110deg,transparent_0%,rgba(255,255,255,0.35)_45%,transparent_70%)] animate-[pulse_2.8s_ease-in-out_infinite]"></div>
+
+                                <div class="relative flex justify-between items-start gap-2">
+                                    @foreach (var step in GetSteps(loan.Status))
+                                    {
+                                        var completed = IsStepCompleted(step, loan.Status);
+                                        var isCurrent = IsCurrentStep(step, loan.Status);
+                                        var statusText = completed ? "Completed" : isCurrent ? "Current" : "Upcoming";
+
+                                        <div class="flex flex-col items-center text-center w-full group">
+                                            <div class="relative w-11 h-11 flex items-center justify-center rounded-full border-2 z-10 transition-all duration-300
+                                                @(completed
+                                                    ? "bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-700 border-indigo-600 text-white shadow-lg shadow-indigo-300/60"
+                                                    : isCurrent
+                                                        ? "bg-white border-purple-400 text-purple-700 ring-4 ring-purple-200/70 animate-pulse"
+                                                        : "bg-white border-indigo-200 text-slate-400")">
+                                                @if (isCurrent)
+                                                {
+                                                    <span class="absolute inset-0 rounded-full border-2 border-purple-400/60 animate-ping"></span>
+                                                }
+                                                <span class="relative z-10 text-sm">@GetStepEmoji(step, loan.Status)</span>
+                                            </div>
+
+                                            <span class="mt-3 text-[11px] md:text-sm font-semibold @(completed ? "text-indigo-700" : isCurrent ? "text-purple-700" : "text-slate-500")">
+                                                @GetStepLabel(step)
+                                            </span>
+
+                                            <span class="mt-1 text-[10px] md:text-[11px] font-medium px-2 py-0.5 rounded-full
+                                                @(completed
+                                                    ? "bg-indigo-100 text-indigo-700"
+                                                    : isCurrent
+                                                        ? "bg-purple-100 text-purple-700"
+                                                        : "bg-slate-100 text-slate-500")">
+                                                @statusText
+                                            </span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (loan.Status == "Active")
+                        {
+                            <div class="mt-10 text-right">
+                                <button @onclick="() => NavigateToEMI(loan.LoanId)"
+                                        class="inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-300/40 hover:-translate-y-1 transition">
+                                    View EMI Details
+                                </button>
+                            </div>
+                        }
+                    </article>
+                }
+
+                @if (TotalPages > 1)
+                {
+                    <div class="flex items-center justify-center gap-3 pt-2">
+                        <button @onclick="PrevPage" disabled="@(CurrentPage == 1)" class="px-4 py-2 rounded-lg border border-indigo-200 bg-white text-indigo-700 font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                            Previous
+                        </button>
+
+                        <span class="text-sm font-medium text-slate-700">
+                            Page @CurrentPage of @TotalPages
+                        </span>
+
+                        <button @onclick="NextPage" disabled="@(CurrentPage == TotalPages)" class="px-4 py-2 rounded-lg border border-indigo-200 bg-white text-indigo-700 font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                            Next
+                        </button>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="bg-white/90 border border-indigo-200 rounded-2xl p-8 shadow-md text-center">
+                    <h3 class="text-xl font-bold text-slate-900">No Loans Yet</h3>
+                    <p class="text-slate-600 mt-2">You do not have any loan applications right now.</p>
+                    <a href="/loan-products" class="inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md hover:-translate-y-1 transition mt-5">
+                        Explore Loan Products
+                    </a>
+                </div>
+            }
+        </section>
+
+        <section class="bg-white/90 border border-indigo-200 rounded-3xl p-6 md:p-10 shadow-md shadow-indigo-100">
+            <div class="text-center max-w-2xl mx-auto">
+                <h2 class="text-3xl font-bold text-slate-900">Frequently Asked Questions</h2>
+                <p class="mt-2 text-slate-600">Quick answers about KYC, approval, rates, and repayment.</p>
+            </div>
+
+            <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
+                @for (int i = 0; i < FAQs.Count; i++)
+                {
+                    var faq = FAQs[i];
+                    var currentIndex = i;
+
+                    <article class="group bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/60 border border-indigo-200 rounded-2xl p-5 hover:shadow-lg hover:shadow-indigo-200/70 hover:-translate-y-1 transition duration-300">
+                        <button class="w-full text-left" @onclick="() => ToggleFAQ(currentIndex)">
+                            <div class="flex items-start justify-between gap-4">
+                                <div>
+                                    <h4 class="text-base md:text-lg font-semibold text-slate-900 group-hover:text-indigo-700 transition">@faq.Question</h4>
+                                    <p class="text-sm text-slate-600 mt-1">@faq.ShortAnswer</p>
+                                </div>
+
+                                <span class="flex items-center justify-center w-8 h-8 rounded-full bg-white border border-indigo-200 text-indigo-600 transition-transform duration-300 @(faq.IsOpen ? "rotate-180 bg-indigo-600 text-white border-indigo-600" : "")">
+                                    v
+                                </span>
+                            </div>
+                        </button>
+
+                        <div class="overflow-hidden transition-all duration-500 ease-in-out @(faq.IsOpen ? "max-h-40 opacity-100 mt-4" : "max-h-0 opacity-0")">
+                            <div class="h-px bg-indigo-200 mb-4"></div>
+                            <p class="text-sm text-slate-700 leading-relaxed">@faq.FullAnswer</p>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section class="rounded-2xl p-5 md:p-6 bg-gradient-to-br from-indigo-50 via-purple-50 to-white border border-indigo-300 shadow-lg shadow-indigo-100">
+            <div class="max-w-xl mx-auto">
+                <div class="text-center">
+                    <h2 class="text-2xl font-extrabold text-indigo-700">Need Help?</h2>
+                    <p class="mt-1 text-sm text-slate-600">Send your question and our team will respond shortly.</p>
+                </div>
+
+                <div class="mt-6 space-y-4">
+                    <input @bind="UserQuestionSubject" placeholder="Subject" class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition shadow-sm" />
+
+                    <textarea @bind="UserQuestionMessage" rows="3" placeholder="Write your message..." class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition shadow-sm"></textarea>
+
+                    <div class="pt-1">
+                        <button @onclick="SubmitQuestion" class="w-full rounded-lg py-2.5 text-sm font-semibold text-white bg-indigo-600 shadow-md hover:bg-indigo-700 hover:shadow-lg active:scale-95 transition-all duration-200">
+                            Submit Question
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="bg-gradient-to-br from-indigo-700 via-indigo-600 to-purple-700 text-indigo-100 rounded-3xl px-8 py-8 md:py-10 shadow-xl">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
+                <div>
+                    <h3 class="text-2xl font-extrabold text-white tracking-wide">NovaLoan</h3>
+                    <p class="text-sm text-indigo-100 mt-3 leading-relaxed">Simple, secure, and transparent loan solutions to support your goals.</p>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-semibold uppercase tracking-wider text-indigo-200">Quick Links</h4>
+                    <ul class="mt-4 space-y-2 text-sm">
+                        <li><a href="/dashboard" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Dashboard</a></li>
+                        <li><a href="/loan-products" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Apply for Loan</a></li>
+                        <li><a href="/repayment-schedule" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Repayment Schedule</a></li>
+                        <li><a href="/profile" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Credit Score</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-semibold uppercase tracking-wider text-indigo-200">Customer Support</h4>
+                    <ul class="mt-4 space-y-2 text-sm text-indigo-100">
+                        <li>Email: support@novaloan.com</li>
+                        <li>Phone: +91 98765 43210</li>
+                        <li>Mon - Sat: 9:00 AM - 6:00 PM</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-semibold uppercase tracking-wider text-indigo-200">Legal</h4>
+                    <ul class="mt-4 space-y-2 text-sm">
+                        <li><a href="#" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Privacy Policy</a></li>
+                        <li><a href="#" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Terms and Conditions</a></li>
+                        <li><a href="#" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">KYC Policy</a></li>
+                        <li><a href="#" class="hover:text-white transition duration-200 hover:translate-x-1 inline-block">Security Practices</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-5 border-t border-indigo-500 flex flex-col md:flex-row justify-between items-center gap-3 text-xs md:text-sm text-indigo-200">
+                <p>Copyright 2026 NovaLoan. All rights reserved.</p>
+                <p class="font-medium text-indigo-100">Secure and compliant digital lending platform.</p>
+            </div>
+        </footer>
+    </div>
+</div>
+
+@if (ShowToast)
+{
+    <div class="fixed top-6 right-6 z-50 animate-[slideIn_.4s_ease]">
+        <div class="relative w-80 rounded-2xl bg-white border border-indigo-200 shadow-2xl shadow-indigo-200/40 overflow-hidden">
+            <div class="absolute left-0 top-0 h-full w-1.5 bg-indigo-600"></div>
+
+            <div class="p-5 pl-6 flex items-start gap-3">
+                <div class="flex-shrink-0 w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                </div>
+
+                <div>
+                    <h4 class="font-semibold text-slate-900 text-sm">Submission Successful</h4>
+                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">Thank you for your question. Our team will contact you shortly.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Guid UserId =
+        Guid.Parse("4DEEE850-31A7-4ACF-BB8D-727C650CCD68");
+
+    private int ActiveLoans;
+    private decimal TotalOutstanding;
+    private int PendingApprovals;
+
+    private List<UserLoanWithProgressDto> AllLoans = new List<UserLoanWithProgressDto>();
+
+    IEnumerable<string> GetSteps(string status)
+    {
+        if (status == "Rejected")
+            return new[] { "Applied", "InReview", "Rejected" };
+
+        return new[] { "Applied", "InReview", "Approved", "Active", "Closed" };
+    }
+
+    private string UserQuestionSubject;
+    private string UserQuestionMessage;
+    private bool ShowToast = false;
+    private int CurrentPage = 1;
+    private int PageSize = 1;
+    private int TotalPages => (int)Math.Ceiling(AllLoans.Count / (double)PageSize);
+
+    private IEnumerable<UserLoanWithProgressDto> PaginatedLoans =>
+        AllLoans.Skip((CurrentPage - 1) * PageSize).Take(PageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse(AuthState.State.UserId, out UserId))
+        {
+            Nav.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        var summary = await DashboardService.GetDashboardSummaryAsync(UserId);
+
+        if (summary != null)
+        {
+            ActiveLoans = summary.ActiveLoans;
+            TotalOutstanding = summary.TotalOutstanding;
+            PendingApprovals = summary.PendingApprovals;
+        }
+
+        var loans = await DashboardService.GetUserLoanStatusesAsync(UserId);
+
+        if (loans != null)
+        {
+            foreach (var loan in loans)
+            {
+                if (loan.Status == "Applied")
+                    loan.Status = "In Progress";
+            }
+
+            AllLoans = loans.OrderByDescending(x => x.CreatedAt).ToList();
+        }
+    }
+
+    string GetProgressWidth(string status) => status switch
+    {
+        "Rejected" => "100%",
+        "Closed" => "100%",
+        "Active" => "80%",
+        "Approved" => "60%",
+        "In Progress" => "40%",
+        "Applied" => "20%",
+        _ => "20%"
+    };
+
+    string GetHeroMeterWidth(int value)
+    {
+        var width = Math.Min(100, value * 22 + 20);
+        return $"{width}%";
+    }
+
+    bool IsStepCompleted(string step, string status)
+    {
+        if (status == "Rejected")
+        {
+            return step switch
+            {
+                "Applied" => true,
+                "InReview" => true,
+                "Rejected" => true,
+                _ => false
+            };
+        }
+
+        status = status == "Approved" ? "Active" : status;
+
+        return (step, status) switch
+        {
+            ("Applied", _) => true,
+            ("InReview", "In Progress" or "Active" or "Closed") => true,
+            ("Approved", "Active" or "Closed") => true,
+            ("Active", "Active" or "Closed") => true,
+            ("Closed", "Closed") => true,
+            _ => false
+        };
+    }
+
+    bool IsCurrentStep(string step, string status)
+    {
+        var normalizedStatus = status switch
+        {
+            "Approved" => "Active",
+            _ => status
+        };
+
+        return (step, normalizedStatus) switch
+        {
+            ("Applied", "Applied") => true,
+            ("InReview", "In Progress") => true,
+            ("Approved", "Approved") => true,
+            ("Active", "Active") => true,
+            ("Closed", "Closed") => true,
+            ("Rejected", "Rejected") => true,
+            _ => false
+        };
+    }
+
+    string GetStepLabel(string step) => step switch
+    {
+        "InReview" => "In Review",
+        _ => step
+    };
+
+    private async Task SubmitQuestion()
+    {
+        if (string.IsNullOrWhiteSpace(UserQuestionSubject) ||
+            string.IsNullOrWhiteSpace(UserQuestionMessage))
+            return;
+
+        UserQuestionSubject = string.Empty;
+        UserQuestionMessage = string.Empty;
+
+        ShowToast = true;
+        StateHasChanged();
+
+        await Task.Delay(4000);
+
+        ShowToast = false;
+    }
+
+    void NextPage() { if (CurrentPage < TotalPages) CurrentPage++; }
+    void PrevPage() { if (CurrentPage > 1) CurrentPage--; }
+
+    void NavigateToEMI(Guid loanId)
+    {
+        Nav.NavigateTo($"/emi/{loanId}");
+    }
+
+    public class FAQItem
+    {
+        public string Question { get; set; }
+        public string ShortAnswer { get; set; }
+        public string FullAnswer { get; set; }
+        public bool IsOpen { get; set; }
+    }
+
+    private List<FAQItem> FAQs = new()
+    {
+        new FAQItem
+        {
+            Question = "Is KYC mandatory to apply for a loan?",
+            ShortAnswer = "Yes, KYC verification is required before applying.",
+            FullAnswer = "KYC verification is mandatory before applying for any loan on our platform. This ensures secure processing, regulatory compliance, and protects both the customer and the institution."
+        },
+        new FAQItem
+        {
+            Question = "What documents are required for KYC?",
+            ShortAnswer = "Aadhaar Card and PAN Card are required.",
+            FullAnswer = "To complete KYC, you must provide a valid Aadhaar Card and PAN Card. These documents help verify your identity and ensure smooth loan processing."
+        },
+        new FAQItem
+        {
+            Question = "Can I view loan options before completing KYC?",
+            ShortAnswer = "Yes, you can explore loans before KYC.",
+            FullAnswer = "Customers can browse and compare all available loan products before completing KYC. However, KYC must be completed before submitting a loan application."
+        },
+        new FAQItem
+        {
+            Question = "Does loan approval require manager verification?",
+            ShortAnswer = "Yes, applications go through manager approval.",
+            FullAnswer = "All loan applications are reviewed by a manager before approval. This ensures proper evaluation, risk assessment, and compliance with internal policies."
+        },
+        new FAQItem
+        {
+            Question = "Do different loans have different interest rates?",
+            ShortAnswer = "Yes, interest rates vary by loan type.",
+            FullAnswer = "Each loan product may have a different interest rate depending on the category, risk factors, and tenure. All interest rate details are clearly displayed within the platform before you apply."
+        },
+        new FAQItem
+        {
+            Question = "Can I choose my repayment tenure?",
+            ShortAnswer = "Yes, flexible tenure options are available.",
+            FullAnswer = "Users can select repayment tenure in months based on available options during the loan application process. This allows flexible repayment planning."
+        }
+    };
+
+    private void ToggleFAQ(int index)
+    {
+        FAQs[index].IsOpen = !FAQs[index].IsOpen;
+    }
+
+    string GetStepEmoji(string step, string status)
+{
+    var normalizedStatus = status == "Approved" ? "Active" : status;
+
+    // If rejected timeline
+    if (normalizedStatus == "Rejected")
+    {
+        return step switch
+        {
+            "Applied" => "📝",
+            "InReview" => "🔍",
+            "Rejected" => "❌",
+            _ => ""
+        };
+    }
+
+    return step switch
+    {
+        "Applied" => "📝",        
+        "InReview" => "🔎",      
+        "Approved" => "👍",      
+        "Active" => "💰",         
+        "Closed" => "🏁",         
+        _ => ""
+    };
+}
+
+}

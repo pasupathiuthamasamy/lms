@@ -1,0 +1,170 @@
+﻿@page "/My-Loans"
+@using LoanManagementSystem.Core.DTOs.Loan
+@using LoanManagementSystem.Core.DTOs.User
+@using LoanManagementSystem.Web.Services
+@using LoanManagementSystem.Core.DTOs
+@inject DashboardService DashboardService
+@inject NavigationManager Nav
+@inject AuthStateService AuthState
+<NavMenu />
+<div class="min-h-screen bg-slate-50">
+    <div class="max-w-6xl mx-auto px-4 py-10 space-y-10">
+        <div class="relative rounded-3xl overflow-hidden
+            bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700
+            px-10 py-12 shadow-2xl text-white">
+            <!-- Soft glow accents -->
+            <div class="absolute -top-16 -right-16 w-56 h-56 bg-white/10
+                rounded-full blur-3xl"></div>
+            <div class="relative z-10 grid md:grid-cols-2 gap-8 items-center">
+                <!-- Left -->
+                <div>
+                    <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight">My Active Loans</h1>
+                    <p class="mt-3 text-indigo-100 text-base">Stay in control of your repayments and track loan progress effortlessly.</p>
+                    <div class="mt-6 flex items-center gap-4">
+                        <div class="bg-white/20 backdrop-blur-md px-5 py-2 rounded-xl">
+                            <p class="text-xs uppercase tracking-wide text-indigo-200">Active Loans</p>
+                            <p class="text-xl font-bold">
+                            @ActiveLoansList.Count
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <!-- Right Summary Card -->
+                <div class="bg-white/15 backdrop-blur-xl border border-white/20
+                    p-6 rounded-3xl shadow-xl">
+                    <p class="text-xs uppercase tracking-wider text-indigo-200">Total Exposure</p>
+                    <p class="text-3xl font-extrabold mt-2">
+                        &#8377;@ActiveLoansList.Sum(x => x.LoanAmount).ToString("N0")
+                    </p>
+                    <div class="mt-4 h-2 bg-white/20 rounded-full overflow-hidden">
+                        <div class="h-full bg-white rounded-full w-3/4"></div>
+                    </div>
+                    <p class="text-xs text-indigo-200 mt-3">Across all active loans</p>
+                </div>
+            </div>
+        </div>
+        @if (ActiveLoansList.Count == 0)
+        {
+            <div class="relative bg-white/80 backdrop-blur-xl
+                        rounded-3xl border border-slate-200
+                        shadow-xl p-20 text-center overflow-hidden">
+                <div class="absolute -top-10 -right-10 w-40 h-40
+                            bg-indigo-100 rounded-full blur-3xl opacity-40"></div>
+                <div class="relative z-10">
+                    <div class="text-7xl mb-6 animate-bounce">??</div>
+                    <h2 class="text-2xl font-bold text-slate-900">No Active Loans Yet</h2>
+                    <p class="text-slate-500 mt-3 max-w-md mx-auto">You currently don't have any active loans. Explore our loan products and get started in minutes.</p>
+                    <button
+                        @onclick="NavigateToLoanProducts"
+                        class="mt-8 px-8 py-3 rounded-2xl bg-linear-to-r from-indigo-600 to-purple-600 text-white font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition duration-300"> 
+                        Apply for a Loan 
+                    </button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="space-y-6">
+                <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-8">
+                    @foreach (var loan in ActiveLoansList)
+                    {
+                        <div class="relative bg-white/80 backdrop-blur-xl
+                                rounded-3xl p-7 border border-slate-200
+                                shadow-lg hover:shadow-2xl
+                                transition duration-300 hover:-translate-y-2">
+                            <div class="absolute top-6 right-6">
+                                <span class="px-3 py-1 text-xs font-semibold
+                                        bg-green-100 text-green-700
+                                        rounded-full shadow-sm">Active</span>
+                            </div>
+                            <div class="mb-6">
+                                <h2 class="text-2xl font-bold text-slate-900">
+                                @loan.LoanType
+                                </h2>
+                                <p class="text-sm text-slate-500 mt-1">Auto-debit enabled</p>
+                            </div>
+                            <div class="bg-gradient-to-r from-indigo-50 to-purple-50
+                                    rounded-2xl p-5 mb-6">
+                                <p class="text-xs uppercase text-slate-400">Outstanding Amount</p>
+                                <p class="text-3xl font-extrabold text-indigo-600 mt-1">
+                                    &#8377;@loan.LoanAmount.ToString("N0")
+                                </p>
+                            </div>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Tenure</span>
+                                    <span class="font-semibold text-slate-800">
+                                        @loan.TenureMonths months
+                                    </span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Started On</span>
+                                    <span class="font-semibold text-slate-800">
+                                    @loan.CreatedAt.ToString("dd MMM yyyy")
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                    <span>Repayment Progress</span>
+                                    <span>
+                                        @loan.PercentageCompleted.ToString("F0") %
+                                    </span>
+                                </div>
+                                <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r
+                                            from-indigo-500 to-purple-600
+                                            w-[@loan.PercentageCompleted.ToString("F2")%] rounded-full"></div>
+                                </div>
+                            </div>
+                            <div class="mt-8">
+                                <button @onclick="() => NavigateToEMI(loan.LoanId)" class="w-full py-3 rounded-2xl
+                                        bg-gradient-to-r from-indigo-600 to-purple-600
+                                        text-white font-semibold
+                                        hover:opacity-90 transition shadow-md">
+                                    View EMI Schedule ->
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code
+{
+    private Guid UserId;
+
+    private List<UserLoanWithProgressDto> ActiveLoansList = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse(AuthState.State.UserId, out UserId))
+        {
+            Nav.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        var loans = await DashboardService.GetUserLoanStatusesAsync(UserId);
+
+        if (loans != null)
+        {
+            ActiveLoansList = loans
+                .Where(l => l.Status == "Active")
+                .OrderByDescending(x => x.CreatedAt)
+                .ToList();
+        }
+    }
+
+    void NavigateToEMI(Guid loanId)
+    {
+        Nav.NavigateTo($"/emi/{loanId}");
+    }
+
+    void NavigateToLoanProducts()
+    {
+        Nav.NavigateTo("loan-products");
+    }
+}

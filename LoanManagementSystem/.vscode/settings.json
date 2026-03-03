@@ -1,0 +1,23 @@
+{
+  "editor.formatOnSave": false,
+  "[csharp]": {
+    "editor.defaultFormatter": "csharpier.csharpier-vscode",
+    "editor.formatOnSave": true
+  },
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "[aspnetcorerazor]": {
+    "editor.defaultFormatter": "blazorlore.blazor-formatter",
+    "editor.formatOnSave": false
+  },
+  "[razor]": {
+    "editor.defaultFormatter": "ms-dotnettools.csdevkit",
+    "editor.formatOnSave": false,
+    "editor.formatOnType": false,
+    "editor.formatOnPaste": false
+  },
+  "razor.format.enable": false,
+  "razor.completion.commitElementsWithSpace": false,
+  "html.format.enable": false,
+  "html.format.wrapLineLength": 0,
+  "html.format.wrapAttributes": "auto"
+}

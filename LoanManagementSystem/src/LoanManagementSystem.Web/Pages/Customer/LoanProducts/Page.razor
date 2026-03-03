@@ -1,0 +1,425 @@
+﻿@page "/loan-products"
+@using LoanManagementSystem.Core.DTOs.LoanType
+@using LoanManagementSystem.Web.Services
+@using LoanManagementSystem.Core.DTOs.Kyc
+@inject KycService KycService
+@inject LoanTypeApiService LoanService
+@inject NavigationManager Nav
+@inject AuthStateService AuthState
+
+<NavMenu/>
+
+<div class="space-y-16 px-4 md:px-10 py-14 bg-gradient-to-b from-slate-50 via-indigo-50/20 to-white overflow-visible">
+
+    
+    <!-- HERO -->
+<div class="relative overflow-hidden rounded-[28px] 
+            bg-gradient-to-br from-indigo-700 via-purple-700 to-fuchsia-700
+            text-white py-16 px-6 shadow-xl">
+
+
+    <!-- Soft light overlay -->
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.15),transparent_60%)]"></div>
+
+    <!-- Glow circles -->
+    <div class="absolute -top-20 -right-20 w-72 h-72 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
+    <div class="absolute -bottom-20 -left-20 w-72 h-72 bg-black/10 rounded-full blur-3xl"></div>
+
+    <div class="relative z-10 text-center max-w-4xl mx-auto">
+
+        <!-- Badge -->
+        <div class="inline-flex items-center gap-2 
+                    px-4 py-1.5 rounded-full 
+                    bg-white/20 backdrop-blur-md 
+                    text-xs font-medium mb-5 animate-float">
+            ⭐ Trusted by 800+ Customers
+        </div>
+
+        <!-- Headline -->
+        <h1 class="text-3xl sm:text-4xl font-bold leading-tight
+           bg-gradient-to-r from-white to-indigo-200
+           bg-clip-text text-transparent">
+           Loans That Power Your Dreams
+        </h1>
+
+        <!-- Subtext -->
+        <p class="mt-4 text-sm sm:text-base text-indigo-100 max-w-2xl mx-auto">
+            Fully digital loan management with zero manual paperwork,
+            instant eligibility checks and secure automated processing.
+        </p>
+
+        <!-- Benefits -->
+        <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-5">
+
+            <div class="bg-white/15 backdrop-blur-md p-4 rounded-xl 
+                        hover:scale-105 transition duration-300">
+                <p class="text-lg font-semibold">800+</p>
+                <p class="text-xs text-indigo-200 mt-1">Customers</p>
+            </div>
+
+            <div class="bg-white/15 backdrop-blur-md p-4 rounded-xl 
+                        hover:scale-105 transition duration-300">
+                <p class="text-lg font-semibold">0%</p>
+                <p class="text-xs text-indigo-200 mt-1">Manual Work</p>
+            </div>
+
+            <div class="bg-white/15 backdrop-blur-md p-4 rounded-xl 
+                        hover:scale-105 transition duration-300">
+                <p class="text-lg font-semibold">24 Hrs</p>
+                <p class="text-xs text-indigo-200 mt-1">Approval</p>
+            </div>
+
+            <div class="bg-white/15 backdrop-blur-md p-4 rounded-xl 
+                        hover:scale-105 transition duration-300">
+                <p class="text-lg font-semibold">Secure</p>
+                <p class="text-xs text-indigo-200 mt-1">Platform</p>
+            </div>
+
+        </div>
+
+        <div class="mt-8 flex justify-center">
+            <button type="button"
+                    @onclick="GoToEmiCalculator"
+                    class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 px-6 py-3 text-sm font-semibold text-white ring-1 ring-emerald-200/60 shadow-lg shadow-emerald-900/25 hover:brightness-110 transition">
+                EMI Calculator
+            </button>
+        </div>
+
+    </div>
+
+</div>
+
+    <!-- KYC WARNING -->
+    @if (!IsKycCompleted)
+    {
+        <div class="max-w-4xl mx-auto mb-6
+                    flex items-start gap-4
+                    bg-yellow-50 border-l-4 border-yellow-400
+                    text-yellow-800 px-6 py-4 rounded-2xl shadow-sm
+                    animate-slideDown">
+            <span class="text-xl">⚠️</span>
+            <p class="font-medium">
+                Complete your <strong>KYC</strong> to unlock loan applications.
+            </p>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(KycErrorMessage))
+    {
+        <div class="max-w-4xl mx-auto mb-6
+                    flex items-start gap-4
+                    bg-red-50 border-l-4 border-red-400
+                    text-red-800 px-6 py-4 rounded-2xl shadow-sm
+                    animate-slideDown">
+            <span class="text-xl">🚫</span>
+            <p>@KycErrorMessage</p>
+        </div>
+    }
+
+    <!-- LOAN GRID -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-10 overflow-visible">
+
+        @for (int i = 0; i < LoanTypes.Count; i++)
+        {
+            var loan = LoanTypes[i];
+            var key = $"{loan.LoanName}-{i}";
+
+            <div class="group relative bg-white rounded-[28px] border border-slate-200
+                        p-4 shadow-sm
+                        transition-all duration-500 ease-out
+                        hover:-translate-y-3 hover:shadow-2xl hover:border-indigo-300
+                        hover:ring-2 hover:ring-indigo-100
+                        animate-fadeUp
+                        @(IsOpen(key) ? "z-50" : "z-10")">
+
+                <!-- Tooltip Button -->
+                <div class="absolute top-6 right-6 z-50 group">
+                    <button type="button"
+                            class="flex items-center justify-center w-9 h-9 rounded-full
+                                   bg-indigo-50 text-indigo-600
+                                   hover:bg-indigo-100 hover:scale-110
+                                   focus:ring-2 focus:ring-indigo-400
+                                   transition-all duration-300"
+                            @onclick="@(() => ToggleTooltip(key))"
+                            aria-expanded="@IsOpen(key)">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+     class="w-5 h-5"
+     fill="none"
+     viewBox="0 0 24 24"
+     stroke="currentColor"
+     stroke-width="2">
+    <path stroke-linecap="round" stroke-linejoin="round"
+          d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+</svg>
+
+                    </button>
+
+                    <div class="@GetTooltipClasses(key)" style="right:0; top:3.5rem;">
+    <div class="relative bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 animate-fadeUp">
+
+        <!-- Arrow Pointer -->
+        <div class="absolute -top-2 right-6 w-4 h-4 bg-white border-l border-t border-slate-200 rotate-45"></div>
+
+        <!-- Header -->
+        <div class="flex items-center gap-2 mb-3">
+            <div class="w-7 h-7 flex items-center justify-center 
+                        rounded-md bg-indigo-100 text-indigo-600 text-xs font-bold">
+                ℹ
+            </div>
+            <p class="text-sm font-semibold text-slate-800">
+                Loan Guidelines
+            </p>
+        </div>
+
+        <!-- Rules -->
+        <div class="max-h-52 overflow-y-auto space-y-2 text-sm text-slate-600">
+            @foreach (var rule in GetLoanRules(loan.LoanName))
+            {
+                <div class="flex gap-2 items-start">
+                    <span class="text-indigo-500 mt-1">•</span>
+                    <p>@rule</p>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+                </div>
+                
+    
+<!-- Loan Illustration -->
+<div class="mb-2 w-full overflow-hidden rounded-xl">
+
+    @switch (loan.LoanName)
+    {
+        case "Consumer Loan":
+            <img src="/images/ConsumerLoan.png"
+                 class="w-full h-60 object-contain transition-transform duration-500 group-hover:scale-105" />
+            break;
+
+        case "Vehicle Loan":
+            <img src="/images/VehicleLoan.png"
+                 class="w-full h-60 object-contain transition-transform duration-500 group-hover:scale-105" />
+            break;
+
+        case "Education Loan":
+            <img src="/images/EducationLoan.png"
+                 class="w-full h-60 object-contain transition-transform duration-500 group-hover:scale-105" />
+            break;
+
+        case "Personal Loan":
+            <img src="/images/PersonalLoan.png"
+                 class="w-full h-60 object-contain transition-transform duration-500 group-hover:scale-105" />
+            break;
+    }
+
+</div>
+
+
+
+
+
+
+                <!-- Loan Title -->
+                <h2 class="text-2xl font-bold text-slate-900 mb-3 group-hover:text-indigo-600 transition">
+                    @loan.LoanName
+                </h2>
+
+                <p class="text-slate-500 mb-6 leading-relaxed">
+                    @loan.Description
+                </p>
+
+                <div class="flex items-center gap-4 mb-6
+            transition-all duration-300
+            group-hover:translate-x-1">
+
+
+    <!-- Icon -->
+    <div class="flex items-center justify-center w-12 h-12
+                rounded-xl bg-indigo-100 text-indigo-600 shadow-sm">
+
+         <svg xmlns="http://www.w3.org/2000/svg"
+             class="w-6 h-6"
+             fill="none"
+             viewBox="0 0 24 24"
+             stroke="currentColor"
+             stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+        </svg>
+    </div>
+
+    <!-- Text -->
+    <div>
+        <p class="text-xs uppercase tracking-wide text-slate-400">
+            Starting Interest
+        </p>
+        <p class="text-xl font-bold text-indigo-600">
+            @loan.Interest%
+        </p>
+    </div>
+</div>
+
+
+                <!-- Apply Button -->
+                <button
+                    @onclick="() => OnApplyClick(loan.LoanTypeId)"
+                    disabled="@(!IsKycCompleted)"
+                    class="group inline-flex items-center justify-center gap-2
+       w-full h-11 rounded-xl
+       text-sm font-semibold
+       transition-all duration-300
+       active:scale-95
+       @(IsKycCompleted
+            ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:brightness-110"
+            : "bg-gray-300 text-gray-500 cursor-not-allowed")"
+
+                           @(IsKycCompleted
+                                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-xl hover:scale-[1.02]"
+                                : "bg-gray-300 text-gray-500 cursor-not-allowed")">
+
+                    Apply Now
+                    <span class="transition-transform duration-300 group-hover:translate-x-1">
+                        ->
+                    </span>
+                </button>
+
+            </div>
+        }
+    </div>
+
+</div>
+
+
+@code {
+    private List<LoanTypeResponseDto> LoanTypes = new();
+    private HashSet<string> OpenTooltips = new();
+    private Guid CurrentUserId;
+    private KycStatusViewDto? KycStatus;
+    private string? KycErrorMessage;
+
+    private bool IsKycCompleted => KycStatus?.IsKycCompleted == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        LoanTypes = await LoanService.GetLoanTypesAsync();
+
+        if (!Guid.TryParse(AuthState.State.UserId, out CurrentUserId))
+        {
+            KycErrorMessage = "Please sign in again to continue.";
+            Nav.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        try
+        {
+            KycStatus = await KycService.GetKycStatusAsync(CurrentUserId);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            KycStatus = null;
+            KycErrorMessage = "⚠️ KYC information not found. Please complete your KYC to apply for loans.";
+        }
+        catch (Exception)
+        {
+            KycStatus = null;
+            KycErrorMessage = "⚠️ Unable to fetch KYC status. Please try again later.";
+        }
+    }
+
+    private void ToggleTooltip(string key)
+    {
+        if (!OpenTooltips.Add(key))
+            OpenTooltips.Remove(key);
+
+        StateHasChanged();
+    }
+
+    private bool IsOpen(string key) => OpenTooltips.Contains(key);
+
+    private string GetTooltipClasses(string key)
+    {
+        return IsOpen(key)
+        ? "absolute w-80 opacity-100 visible transition-all duration-300"
+        : "absolute w-80 opacity-0 invisible transition-all duration-300";
+    }
+
+
+    private List<string> GetLoanRules(string loanName)
+    {
+        return loanName switch
+        {
+            "Personal Loan" => new()
+            {
+                "Age must be 21-60 years",
+                "Minimum salary INR 25,000 per month",
+                "Loan up to INR 25 lakhs",
+                "Tenure up to 5 years",
+                "No collateral required",
+                "Approval within 24 hours",
+                "Minimal documentation",
+                "Pre-closure allowed"
+            },
+
+            "Vehicle Loan" => new()
+            {
+                "Finance up to 90% of vehicle value",
+                "New and used vehicles allowed",
+                "Tenure up to 7 years",
+                "Insurance mandatory",
+                "Flexible EMI options",
+                "Low processing fee"
+            },
+
+            "Education Loan" => new()
+            {
+                "Covers tuition and hostel",
+                "Moratorium during course",
+                "Repayment after graduation",
+                "Tax benefit under 80E",
+                "Study abroad supported",
+                "Co-applicant required"
+            },
+
+            "Home Loan" => new()
+            {
+                "Loan up to INR 1 crore",
+                "Tenure up to 30 years",
+                "Low EMI options",
+                "Balance transfer available",
+                "Tax benefits under 80C and 24"
+            },
+
+            _ => new()
+            {
+                "Quick approval process",
+                "Flexible repayment options",
+                "Minimal documentation"
+            }
+        };
+    }
+
+    private void OnApplyClick(Guid loanTypeId)
+    {
+        if (!IsKycCompleted)
+        {
+            KycErrorMessage = "⚠️ Please complete your KYC before applying for a loan.";
+            StateHasChanged();
+            return;
+        }
+
+        Nav.NavigateTo($"/apply-loan/{loanTypeId}");
+    }
+
+    private void GoToEmiCalculator()
+    {
+        Nav.NavigateTo("/calculator");
+    }
+
+
+}
+
+
+
+

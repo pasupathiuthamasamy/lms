@@ -1,0 +1,255 @@
+@page "/manager/loan-products"
+@using System.Linq
+@using LoanManagementSystem.Core.DTOs.LoanType
+@using LoanManagementSystem.Web.Services
+@inject LoanTypeApiService LoanTypeService
+
+<div class="space-y-6">
+
+    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-3">
+                <h4 class="text-[14px] font-semibold text-slate-900">Available Products</h4>
+            </div>
+        </div>
+
+        <div class="p-5">
+            @if (isLoading)
+            {
+                <p class="text-sm text-slate-500">Loading loan products...</p>
+            }
+            else if (!string.IsNullOrWhiteSpace(loadError))
+            {
+                <p class="text-sm text-rose-600">@loadError</p>
+            }
+            else if (!products.Any())
+            {
+                <p class="text-sm text-slate-500">No loan products found.</p>
+            }
+            else
+            {
+                <div class="grid gap-4 grid-cols-1 sm:grid-cols-1 lg:grid-cols-4">
+                    @foreach (var p in products)
+                    {
+                        var isOpen = expandedProductId == p.Id;
+
+                        <button type="button"
+                                class="@(
+                                    "group relative overflow-hidden rounded-2xl bg-white ring-1 shadow-sm w-full text-left transition " +
+                                    "hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-200 " +
+                                    (isOpen ? "ring-slate-300" : "ring-slate-200")
+                                )"
+                                @onclick="() => ToggleProduct(p.Id)">
+
+                            <div class="pointer-events-none absolute inset-0">
+                                <div class="@("absolute -top-10 -right-10 h-40 w-40 rounded-full blur-3xl opacity-20 bg-gradient-to-br " + p.AccentGradient)"></div>
+                                <div class="@("absolute inset-x-0 top-0 h-1 bg-gradient-to-r " + p.AccentGradient)"></div>
+                            </div>
+
+                            <div class="relative p-4">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span class="@($"grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-1 shadow-sm transition group-hover:scale-105 {p.IconTone}")">
+                                            <span class="material-symbols-outlined text-[19px]">@p.Icon</span>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-[15px] font-bold tracking-tight text-slate-900 truncate">@p.Name</p>
+                                        </div>
+                                    </div>
+
+                                    <span class="inline-flex items-center text-slate-700">
+                                        <span class="material-symbols-outlined text-[20px]">
+                                            @(isOpen ? "expand_less" : "chevron_right")
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                        </button>
+
+                        @if (isOpen)
+                        {
+                            <div class="col-span-1 sm:col-span-2 lg:hidden">
+                                @ExpandedPanel(p)
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (expandedProductId != null && products.Any(x => x.Id == expandedProductId))
+    {
+        var selected = products.First(x => x.Id == expandedProductId);
+
+        <div class="hidden lg:block">
+            @ExpandedPanel(selected)
+        </div>
+    }
+
+</div>
+
+@code {
+    private string? expandedProductId;
+    private bool isLoading = true;
+    private string? loadError;
+    private List<LoanProducts> products = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        loadError = null;
+
+        try
+        {
+            var list = await LoanTypeService.GetLoanTypesAsync();
+            products = list.Select((loan, index) =>
+            {
+                var (icon, iconTone, accentGradient) = ProductStyle(index, loan.LoanName);
+
+                return new LoanProducts(
+                    loan.LoanTypeId.ToString(),
+                    loan.LoanName,
+                    loan.Description ?? "Loan product details from backend.",
+                    $"{loan.Interest:0.##}%",
+                    "As per the customer choice",
+                   "As per the customer choice",
+                    icon,
+                    iconTone,
+                    "Available",
+                    iconTone,
+                    accentGradient,
+                    loan.Eligibility,
+                    loan.DocumentsRequired
+                );
+            }).ToList();
+
+            expandedProductId = products.FirstOrDefault()?.Id;
+        }
+        catch (Exception ex)
+        {
+            loadError = $"Failed to load loan products: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ToggleProduct(string id)
+        => expandedProductId = expandedProductId == id ? null : id;
+
+    private RenderFragment ExpandedPanel(LoanProducts p) => @<section class="relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm">
+        <div class="pointer-events-none absolute inset-0">
+            <div class="@("absolute -top-20 -right-20 h-80 w-80 rounded-full blur-3xl opacity-15 bg-gradient-to-br " + p.AccentGradient)"></div>
+            <div class="@("absolute inset-x-0 top-0 h-1 bg-gradient-to-r " + p.AccentGradient)"></div>
+        </div>
+
+        <div class="relative">
+            <div class="px-5 py-4 border-b border-slate-200 bg-white">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-[16px] font-semibold text-slate-900">@p.Name</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 grid gap-5 grid-cols-1 lg:grid-cols-12">
+                <div class="lg:col-span-5">
+                    <div class="rounded-2xl ring-1 ring-slate-200 overflow-hidden bg-white">
+                        <dl class="divide-y divide-slate-200">
+                            @FactRow("Interest", p.InterestRange)
+                            @FactRow("Tenure", p.TenureRange)
+                            @FactRow("Maximum Amount", p.MaxAmount)
+                        </dl>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 space-y-4">
+                    @SectionBlock("Eligibility", p.AccentGradient, ToBulletItems(p.Eligibility))
+                    @SectionBlock("Documents", p.AccentGradient, ToBulletItems(p.DocumentsRequired))
+                </div>
+            </div>
+        </div>
+    </section>;
+
+    private RenderFragment FactRow(string label, string value) => @<div class="px-4 py-3 flex items-start justify-between gap-4">
+        <dt class="text-xs font-semibold text-slate-600">@label</dt>
+        <dd class="text-sm font-semibold text-slate-900 text-right">@value</dd>
+    </div>;
+
+    private RenderFragment SectionBlock(string title, string accentGradient, string[] items) => @<div class="relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        <div class="pointer-events-none absolute inset-0">
+            <div class="@("absolute inset-y-0 left-0 w-1 bg-gradient-to-b " + accentGradient)"></div>
+        </div>
+
+        <div class="relative p-4">
+            <p class="text-[12px] font-semibold text-slate-900">@title</p>
+            <ul class="mt-3 space-y-2 text-xs text-slate-700">
+                @foreach (var it in items)
+                {
+                    <li class="flex gap-2">
+                        <span class="mt-[2px] h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                        <span class="min-w-0">@it</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>;
+
+    private static string[] ToBulletItems(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return new[] { "Not specified." };
+
+        var items = raw
+            .Split(new[] { '\r', '\n', ';', '|', '.' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return items.Length == 0 ? new[] { "Not specified." } : items;
+    }
+
+   
+
+    private static (string icon, string iconTone, string accentGradient) ProductStyle(int index, string name)
+    {
+        if (name.Contains("home", StringComparison.OrdinalIgnoreCase))
+            return ("home", "bg-sky-50 text-sky-700 ring-sky-200", "from-sky-600 via-sky-500 to-sky-400");
+        if (name.Contains("vehicle", StringComparison.OrdinalIgnoreCase) || name.Contains("car", StringComparison.OrdinalIgnoreCase))
+            return ("directions_car", "bg-emerald-50 text-emerald-700 ring-emerald-200", "from-emerald-600 via-emerald-500 to-emerald-400");
+        if (name.Contains("education", StringComparison.OrdinalIgnoreCase))
+            return ("school", "bg-violet-50 text-violet-700 ring-violet-200", "from-violet-600 via-violet-500 to-violet-400");
+        if (name.Contains("personal", StringComparison.OrdinalIgnoreCase))
+            return ("person", "bg-indigo-50 text-indigo-700 ring-indigo-200", "from-indigo-600 via-indigo-500 to-indigo-400");
+
+        var fallback = index % 4;
+        return fallback switch
+        {
+            0 => ("person", "bg-indigo-50 text-indigo-700 ring-indigo-200", "from-indigo-600 via-indigo-500 to-indigo-400"),
+            1 => ("home", "bg-sky-50 text-sky-700 ring-sky-200", "from-sky-600 via-sky-500 to-sky-400"),
+            2 => ("directions_car", "bg-emerald-50 text-emerald-700 ring-emerald-200", "from-emerald-600 via-emerald-500 to-emerald-400"),
+            _ => ("school", "bg-violet-50 text-violet-700 ring-violet-200", "from-violet-600 via-violet-500 to-violet-400")
+        };
+    }
+
+    private record LoanProducts(
+        string Id,
+        string Name,
+        string Tagline,
+        string InterestRange,
+        string TenureRange,
+        string MaxAmount,
+        string Icon,
+        string IconTone,
+        string Badge,
+        string BadgeTone,
+        string AccentGradient,
+        string Eligibility,
+        string DocumentsRequired
+    );
+}

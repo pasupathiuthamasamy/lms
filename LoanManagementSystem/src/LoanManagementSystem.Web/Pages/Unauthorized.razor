@@ -1,0 +1,64 @@
+@using LoanManagementSystem.Web.Layout
+@page "/unauthorized"
+
+<PageTitle>401 - Unauthorized</PageTitle>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap');
+
+    .error-shell {
+        font-family: 'Manrope', sans-serif;
+    }
+
+    .error-title {
+        font-family: 'Fraunces', serif;
+    }
+</style>
+
+<div class="error-shell min-h-screen relative overflow-hidden bg-linear-to-br from-slate-50 via-indigo-50/40 to-slate-100">
+    <div class="absolute -top-32 -left-24 w-[420px] h-[420px] bg-indigo-400/20 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-40 -right-28 w-[460px] h-[460px] bg-purple-400/20 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-red-300/10 rounded-full blur-3xl"></div>
+
+    <div class="flex items-center justify-center min-h-screen px-6 relative z-10">
+        <div class="max-w-lg w-full text-center space-y-8">
+
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
+                Session expired
+            </div>
+
+            <div>
+                <p class="text-8xl font-extrabold bg-linear-to-r from-red-500 via-rose-500 to-red-600 bg-clip-text text-transparent leading-none">401</p>
+                <h1 class="error-title text-3xl sm:text-4xl font-bold mt-4 bg-linear-to-r from-indigo-600 via-purple-600 to-indigo-700 bg-clip-text text-transparent">
+                    Unauthorized Access
+                </h1>
+            </div>
+
+            <div class="bg-white/80 backdrop-blur-md border border-indigo-100 rounded-3xl p-6 shadow-xl">
+                <p class="text-slate-600 text-base leading-relaxed">
+                    Your session has expired or you are not authenticated.
+                    <br />Please sign in again to continue.
+                </p>
+                <div class="h-px w-full bg-linear-to-r from-transparent via-indigo-200 to-transparent my-5"></div>
+                <a href="/login"
+                   class="inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-linear-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white font-semibold shadow-lg shadow-indigo-500/25 hover:scale-[1.02] transition">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                    </svg>
+                    Sign in
+                </a>
+            </div>
+
+            <div class="flex items-center justify-center gap-4 text-sm text-slate-400">
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                    Secure login
+                </span>
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                    Token refreshed automatically
+                </span>
+            </div>
+        </div>
+    </div>
+</div>

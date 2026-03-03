@@ -1,0 +1,278 @@
+﻿@page "/admin/dashboard"
+@using LoanManagementSystem.Web.Pages.Admin.Dashboard;
+@using LoanManagementSystem.Web.Pages.Admin
+
+@inject NavigationManager Nav
+@inject AuthApiService AuthApiService
+
+<div class="min-h-screen bg-[radial-gradient(circle_at_top_left,_#fff7ed_0%,_#fff_45%,_#f1f5f9_100%)] text-slate-900">
+
+    <div class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition
+                @(sidebarOpen ? "block" : "hidden") lg:hidden"
+         @onclick="CloseSidebar">
+    </div>
+    @* sidebar *@
+    <aside class="fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-slate-900 via-slate-800 to-orange-900 border-r border-white/10
+                  transform transition-transform duration-200
+                  @(sidebarOpen ? "translate-x-0" : "-translate-x-full") lg:translate-x-0">
+        <div class="px-6 py-6">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="h-10 w-10 rounded-2xl bg-orange-500/20 ring-1 ring-orange-300/30 grid place-items-center">
+                        <span class="material-symbols-outlined text-white text-[22px]">account_balance</span>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-semibold text-white leading-tight">Loanify</h4>
+                        <p class="text-xs text-orange-200/90">Admin Control Tower</p>
+                    </div>
+                </div>
+                <button type="button"
+                        class="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 hover:bg-white/15 ring-1 ring-white/15 text-white transition"
+                        @onclick="CloseSidebar">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
+                </button>
+            </div>
+
+            <div class="mt-6 h-px bg-orange-200/20"></div>
+        </div>
+
+        <div class="px-3 space-y-1 text-sm">
+            @SidebarButton("overview", "Overview", AdminView.Overview)
+            @SidebarButton("group", "Customers", AdminView.Customers)
+            @SidebarButton("assignment", "Loans", AdminView.Loans)
+            @SidebarButton("verified_user", "KYC", AdminView.Kyc)
+            @SidebarButton("monitoring", "Manager Analytics", AdminView.ManagerAnalytics)
+            @SidebarButton("percent", "Change Interest Rate", AdminView.ChangeInterestRate)
+            @SidebarButton("person_add", "Add Manager", AdminView.AddManager)
+            @SidebarButton("dashboard_2_edit", "Reports", AdminView.Reports)
+
+            <div class="my-3 h-px bg-orange-200/20"></div>
+        </div>
+    </aside>
+
+    @* navbar and components *@
+    <main class="min-h-screen lg:ml-72">
+
+        <header class="sticky top-0 z-30 border-b border-orange-100/80 bg-white/75 backdrop-blur">
+            <div class="mx-auto max-w-6xl px-4 sm:px-6 py-2 flex items-center justify-between gap-3">
+
+                <div class="flex items-center gap-3 min-w-0">
+
+                    <button type="button"
+                            class="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 hover:bg-orange-100 ring-1 ring-orange-200 transition"
+                            @onclick="OpenSidebar">
+                        <span class="material-symbols-outlined text-[20px] text-orange-800">menu</span>
+                    </button>
+                    <div class="min-w-0">
+                        <h2 class="truncate text-base font-semibold text-slate-900">@GetTitle()</h2>
+                        <div class="mt-0.5 hidden sm:flex items-center gap-2 text-[11px] text-slate-600">
+                            <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                            <span>@DateTime.Now.ToString("dddd, dd MMM yyyy")</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 px-3 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
+                            @onclick="ShowLogoutConfirmation">
+                        <span class="material-symbols-outlined text-[18px]">logout</span>
+                        <span class="hidden sm:inline">Logout</span>
+                    </button>
+                </div>
+
+            </div>
+        </header>
+
+        <div class="mx-auto max-w-6xl px-4 sm:px-6 py-6">
+            <div class="rounded-2xl bg-white/90 ring-1 ring-orange-100 p-4 sm:p-6 shadow-[0_10px_30px_-20px_rgba(234,88,12,0.55)]">
+
+                @switch (currentView)
+                {
+                    case AdminView.Overview:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.Overview />
+                        break;
+
+                    case AdminView.Customers:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.CustomerList />
+                        break;
+
+                    case AdminView.Loans:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.LoanApplication />
+                        break;
+
+                    case AdminView.Kyc:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.Kyc />
+                        break;
+
+                    case AdminView.ManagerAnalytics:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.ManagerPerformance />
+                        break;
+
+                    case AdminView.ChangeInterestRate:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Views.ManageLoanInterest />
+                        break;
+
+                    case AdminView.AddManager:
+                        <AddManager />
+                        break;
+
+                    case AdminView.Reports:
+                        <LoanManagementSystem.Web.Pages.Admin.Dashboard.Reports.Page />
+                        break;
+                }
+
+            </div>
+        </div>
+    </main>
+
+</div>
+
+@if (showLogoutConfirmation)
+{
+    <div class="fixed inset-0 z-60 bg-slate-900/50 p-4 grid place-items-center">
+        <div class="w-full max-w-md rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <p class="text-sm font-bold text-slate-900">Confirm Logout</p>
+                <p class="mt-1 text-xs text-slate-600">Are you sure you want to logout?</p>
+            </div>
+
+            <div class="px-5 py-4 flex items-center justify-end gap-2">
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-900 ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                        @onclick="CancelLogout">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+                        @onclick="ConfirmLogout">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code
+{
+    private AdminView currentView = AdminView.Overview;
+    private bool sidebarOpen = false;
+    private bool showLogoutConfirmation = false;
+
+    private void OpenSidebar() => sidebarOpen = true;
+    private void CloseSidebar() => sidebarOpen = false;
+
+    private void SetView(AdminView view)
+    {
+        currentView = view;
+        sidebarOpen = false;
+    }
+
+    private void ShowLogoutConfirmation()
+    {
+        CloseSidebar();
+        showLogoutConfirmation = true;
+    }
+
+    private void CancelLogout()
+    {
+        showLogoutConfirmation = false;
+    }
+
+    private async void ConfirmLogout()
+    {
+        showLogoutConfirmation = false;
+        await Logout();
+    }
+
+    private async Task Logout()
+    {
+        CloseSidebar();
+        await AuthApiService.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+    private enum AdminView
+    {
+        Overview,
+        Customers,
+        Loans,
+        Kyc,
+        ManagerAnalytics,
+        ChangeInterestRate,
+        AddManager,
+        Reports
+    }
+    protected override void OnInitialized()
+    {
+        ApplyViewFromQueryThenCleanUrl();
+    }
+    private void ApplyViewFromQueryThenCleanUrl()
+    {
+        var uri = new Uri(Nav.Uri);
+        var query = uri.Query;
+
+        if (string.IsNullOrWhiteSpace(query))
+            return;
+
+        var parts = query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var part in parts)
+        {
+            var kv = part.Split('=', 2);
+            if (kv.Length != 2) continue;
+
+            var key = kv[0].ToLowerInvariant();
+            var value = kv[1].ToLowerInvariant();
+
+            if (key == "view")
+            {
+                currentView = value switch
+                {
+                    "customers" => AdminView.Customers,
+                    "loans" => AdminView.Loans,
+                    "kyc" => AdminView.Kyc,
+                    "manageranalytics" => AdminView.ManagerAnalytics,
+                    "changeinterestrate" => AdminView.ChangeInterestRate,
+                    "addmanager" => AdminView.AddManager,
+                    "reports" => AdminView.Reports,
+                    _ => AdminView.Overview
+                };
+
+                break;
+            }
+        }
+
+        Nav.NavigateTo("/admin/dashboard", replace: true);
+    }
+
+    private RenderFragment SidebarButton(string icon, string label, AdminView view) => @<button type="button"
+        @onclick="@(() => SetView(view))"
+        class="w-full relative flex items-center gap-3 rounded-xl px-4 py-3 transition
+               @(currentView == view
+                    ? "bg-orange-500/20 text-white ring-1 ring-orange-300/35"
+                    : "text-slate-100/90 hover:bg-white/10 hover:text-white")">
+        @if (currentView == view)
+        {
+            <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-orange-300"></span>
+        }
+
+        <span class="material-symbols-outlined text-lg">@icon</span>
+        <span class="font-medium">@label</span>
+    </button>;
+
+    private string GetTitle()
+    {
+        return currentView switch
+        {
+            AdminView.Overview => "Dashboard Overview",
+            AdminView.Customers => "Customer Management",
+            AdminView.Loans => "Loan Applications",
+            AdminView.Kyc => "KYC Verification",
+            AdminView.ManagerAnalytics => "Manager Analytics",
+            AdminView.ChangeInterestRate => "Change Interest Rate",
+            AdminView.AddManager => "Add Manager",
+            AdminView.Reports => "Reports & Analytics",
+            _ => "Admin Dashboard"
+        };
+    }
+}

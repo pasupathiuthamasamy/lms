@@ -1,0 +1,322 @@
+@page "/admin/loan-interest"
+@using LoanManagementSystem.Core.DTOs.LoanType
+@inject LoanTypeApiService LoanTypeService
+@inject AdminLoanTypeService AdminService
+
+<div class="space-y-5">
+    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-start gap-3">
+                <span class="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 shrink-0">
+                    <span class="material-symbols-outlined text-[20px]">tune</span>
+                </span>
+                <div>
+                    <h3 class="text-lg sm:text-xl font-semibold text-slate-900">Change Interest Rate</h3>
+                    <p class="mt-1 text-xs sm:text-sm text-slate-600">Review and update loan product pricing.</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+                    @LoanTypeCount Loan Types
+                </span>
+                <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                    Avg @AverageInterest.ToString("0.00")%
+                </span>
+            </div>
+        </div>
+    </section>
+
+    @if (ShowToast)
+    {
+        <div class="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 px-4 py-3 text-sm text-emerald-800">
+            @ToastMessage
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(loadError))
+    {
+        <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm text-rose-800">
+            @loadError
+        </div>
+    }
+
+    <section class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+            <h4 class="text-[15px] font-semibold text-slate-900">Interest Rate Catalog</h4>
+            <p class="text-slate-500 text-[12px]">Select a product, revise the rate, and confirm the change.</p>
+        </div>
+
+        <div class="p-4 sm:p-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            @if (isLoading)
+            {
+                <div class="sm:col-span-2 xl:col-span-3 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-6 text-center text-sm text-slate-600">
+                    Loading loan products...
+                </div>
+            }
+            else if (LoanTypes == null || LoanTypes.Count == 0)
+            {
+                <div class="sm:col-span-2 xl:col-span-3 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-6 text-center text-sm text-slate-600">
+                    No loan products available.
+                </div>
+            }
+            else
+            {
+                @foreach (var loan in LoanTypes)
+                {
+                    var isEditing = editingLoanId == loan.LoanTypeId;
+                    var proposedRate = GetDraftRate(loan);
+
+                    <article class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm p-4 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <span class="@($"{GetIconClass(loan.LoanName)} grid h-10 w-10 place-items-center rounded-xl ring-1 shrink-0")">
+                                    <span class="material-symbols-outlined text-[20px]">@GetIcon(loan.LoanName)</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-slate-900 truncate">@loan.LoanName</p>
+                                    <p class="text-xs text-slate-500 truncate">@loan.Description</p>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
+                                @loan.Interest.ToString("0.##")%
+                            </span>
+                        </div>
+
+                        <div class="rounded-xl bg-slate-50 ring-1 ring-slate-200 p-3">
+                            <p class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">Current Rate</p>
+                            <p class="mt-1 text-lg font-semibold text-slate-900">@loan.Interest.ToString("0.##")%</p>
+                        </div>
+
+                        @if (isEditing)
+                        {
+                            <div class="space-y-2">
+                                <label class="text-xs font-semibold text-slate-700">Proposed Rate (%)</label>
+                                <input type="number"
+                                       step="0.01"
+                                       min="0"
+                                       max="100"
+                                       value="@proposedRate.ToString("0.##")"
+                                       @oninput="(e) => UpdateDraftRate(loan.LoanTypeId, e)"
+                                       class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-300 shadow-sm
+                                              focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <p class="text-[11px] text-slate-500">Allowed range: 0.00% to 100.00%</p>
+                            </div>
+                        }
+
+                        <div class="flex items-center gap-2">
+                            @if (!isEditing)
+                            {
+                                <button type="button"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+                                        @onclick="() => StartEdit(loan)">
+                                    <span class="material-symbols-outlined text-[16px]">edit</span>
+                                    Edit Rate
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition disabled:opacity-50"
+                                        disabled="@(!IsValidRate(proposedRate))"
+                                        @onclick="() => ShowConfirm(loan.LoanTypeId)">
+                                    <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                                    Save Change
+                                </button>
+                                <button type="button"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                                        @onclick="CancelEdit">
+                                    <span class="material-symbols-outlined text-[16px]">close</span>
+                                    Cancel
+                                </button>
+                            }
+                        </div>
+                    </article>
+                }
+            }
+        </div>
+    </section>
+</div>
+
+@if (ShowConfirmModal)
+{
+    <div class="fixed inset-0 z-50 bg-black/50 p-4 grid place-items-center">
+        <div class="w-full max-w-md rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200">
+                <p class="text-sm font-semibold text-slate-900">Confirm Interest Update</p>
+                <p class="mt-2 text-sm text-slate-700">
+                    <span class="font-semibold">@ConfirmLoanName</span>:
+                    <span class="font-semibold">@ConfirmOldInterest.ToString("0.##")%</span>
+                    to
+                    <span class="font-semibold">@ConfirmNewInterest.ToString("0.##")%</span>
+                </p>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 flex justify-end gap-2">
+                <button class="inline-flex items-center justify-center rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-200"
+                        @onclick="CancelUpdate">
+                    Cancel
+                </button>
+                <button class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+                        @onclick="ConfirmUpdate">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<LoanTypeResponseDto>? LoanTypes;
+    private bool isLoading = true;
+    private string? loadError;
+
+    private Guid? editingLoanId;
+    private decimal draftInterest;
+
+    private bool ShowToast;
+    private string ToastMessage = string.Empty;
+
+    private bool ShowConfirmModal;
+    private Guid ConfirmLoanId;
+    private string ConfirmLoanName = "";
+    private decimal ConfirmOldInterest;
+    private decimal ConfirmNewInterest;
+
+    private int LoanTypeCount => LoanTypes?.Count ?? 0;
+    private decimal AverageInterest => LoanTypes == null || LoanTypes.Count == 0 ? 0m : LoanTypes.Average(x => x.Interest);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLoanTypesAsync();
+    }
+
+    private async Task LoadLoanTypesAsync()
+    {
+        try
+        {
+            isLoading = true;
+            loadError = null;
+            LoanTypes = await LoanTypeService.GetLoanTypesAsync();
+        }
+        catch (Exception)
+        {
+            loadError = "Loan product data is not available right now. Please check again shortly.";
+            LoanTypes = new List<LoanTypeResponseDto>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void StartEdit(LoanTypeResponseDto loan)
+    {
+        editingLoanId = loan.LoanTypeId;
+        draftInterest = loan.Interest;
+    }
+
+    private void CancelEdit()
+    {
+        editingLoanId = null;
+    }
+
+    private decimal GetDraftRate(LoanTypeResponseDto loan)
+    {
+        return editingLoanId == loan.LoanTypeId ? draftInterest : loan.Interest;
+    }
+
+    private void UpdateDraftRate(Guid loanTypeId, ChangeEventArgs args)
+    {
+        if (editingLoanId != loanTypeId)
+            return;
+
+        if (decimal.TryParse(args.Value?.ToString(), out var parsed))
+            draftInterest = Math.Round(parsed, 2);
+    }
+
+    private static bool IsValidRate(decimal rate) => rate >= 0m && rate <= 100m;
+
+    private void ShowConfirm(Guid loanTypeId)
+    {
+        var loan = LoanTypes?.FirstOrDefault(x => x.LoanTypeId == loanTypeId);
+        if (loan == null)
+            return;
+
+        ConfirmLoanId = loan.LoanTypeId;
+        ConfirmLoanName = loan.LoanName;
+        ConfirmOldInterest = loan.Interest;
+        ConfirmNewInterest = draftInterest;
+        ShowConfirmModal = true;
+    }
+
+    private void CancelUpdate()
+    {
+        ShowConfirmModal = false;
+    }
+
+    private async Task ConfirmUpdate()
+    {
+        if (ConfirmLoanId == Guid.Empty)
+            return;
+
+        if (!IsValidRate(ConfirmNewInterest))
+        {
+            loadError = "Interest rate must be between 0 and 100.";
+            return;
+        }
+
+        if (ConfirmNewInterest == ConfirmOldInterest)
+        {
+            ShowConfirmModal = false;
+            ToastMessage = "No changes detected.";
+            ShowToast = true;
+            await Task.Delay(1800);
+            ShowToast = false;
+            return;
+        }
+
+        ShowConfirmModal = false;
+
+        var success = await AdminService.UpdateInterestAsync(ConfirmLoanId, ConfirmNewInterest);
+
+        if (!success)
+        {
+            loadError = "Interest rate update could not be completed right now. Please try again shortly.";
+            return;
+        }
+
+        var updatedLoan = LoanTypes?.FirstOrDefault(x => x.LoanTypeId == ConfirmLoanId);
+        if (updatedLoan != null)
+            updatedLoan.Interest = ConfirmNewInterest;
+
+        ToastMessage = $"Updated {ConfirmLoanName} to {ConfirmNewInterest:0.##}%";
+        ShowToast = true;
+        editingLoanId = null;
+        ConfirmLoanId = Guid.Empty;
+        ConfirmLoanName = "";
+        loadError = null;
+
+        await Task.Delay(2500);
+        ShowToast = false;
+    }
+
+    private string GetIconClass(string loanName) => loanName switch
+    {
+        "Personal Loan" => "bg-indigo-50 text-indigo-700 ring-indigo-200",
+        "Home Loan" => "bg-sky-50 text-sky-700 ring-sky-200",
+        "Vehicle Loan" => "bg-emerald-50 text-emerald-700 ring-emerald-200",
+        "Education Loan" => "bg-amber-50 text-amber-700 ring-amber-200",
+        "Consumer Loan" => "bg-rose-50 text-rose-700 ring-rose-200",
+        _ => "bg-slate-50 text-slate-700 ring-slate-200"
+    };
+
+    private string GetIcon(string loanName) => loanName switch
+    {
+        "Personal Loan" => "person",
+        "Home Loan" => "home",
+        "Vehicle Loan" => "directions_car",
+        "Education Loan" => "school",
+        "Consumer Loan" => "shopping_cart",
+        _ => "account_balance"
+    };
+}

@@ -1,0 +1,444 @@
+﻿@page "/admin/overview"
+
+@using System.Text.Json
+@using LoanManagementSystem.Core.DTOs
+@using LoanManagementSystem.Web.Services.Admin
+@inject AdminDashboardService DashboardService
+
+<div class="space-y-4 sm:space-y-5">
+    @if (isLoadingOverview)
+    {
+        <div class="rounded-xl bg-sky-50 ring-1 ring-sky-200 px-4 py-3 text-sm text-sky-700">
+            Refreshing dashboard metrics...
+        </div>
+    }
+    <section class="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-7">
+
+    @MetricTile("Total Customers", totalCustomers.ToString("N0"), "group", "bg-emerald-50 text-emerald-700 ring-emerald-200")
+    @MetricTile("Total Loans", totalLoans.ToString("N0"), "inventory_2", "bg-slate-50 text-slate-700 ring-slate-200")
+    @MetricTile("Active Loans", activeLoans.ToString("N0"), "bolt", "bg-purple-50 text-purple-700 ring-purple-200")
+    @MetricTile("Approved Loans", approvedLoans.ToString("N0"), "task_alt", "bg-indigo-50 text-indigo-700 ring-indigo-200")
+    @MetricTile("Rejected Loans", rejectedLoans.ToString("N0"), "cancel", "bg-rose-50 text-rose-700 ring-rose-200")
+    @MetricTile("Approval Rate", $"{ApprovalRate:0.0}%", "insights", "bg-sky-50 text-sky-700 ring-sky-200")
+    @MetricTile("Total Disbursed", $"INR {totalDisbursedCr:0.00} Cr", "payments", "bg-amber-50 text-amber-800 ring-amber-200")
+
+</section>
+
+
+    <section class="grid gap-4 xl:grid-cols-1">
+        <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h4 class="text-[15px] font-semibold text-slate-900">Loan Pipeline Distribution</h4>
+                        <p class="text-slate-500 text-[12px]">Last 7 days: Pending vs Approved vs Rejected</p>
+                    </div>
+                    <span class="inline-flex items-center rounded-full bg-indigo-600/10 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-600/20">Portfolio Mix</span>
+                </div>
+            </div>
+            <div class="p-4 sm:p-5">
+                @if (!string.IsNullOrWhiteSpace(pipelineOption))
+                {
+                    <div class="overflow-x-auto">
+                        <div class="min-w-[320px]">
+                            <ErrorBoundary>
+                                <ChildContent>
+                                    <Chart Option="@pipelineOption" Width="100%" Height="290px" />
+                                </ChildContent>
+                                <ErrorContent>
+                                    <div class="h-[290px] rounded-xl bg-slate-50 ring-1 ring-slate-200 grid place-items-center text-slate-500 text-sm">Chart is temporarily unavailable.</div>
+                                </ErrorContent>
+                            </ErrorBoundary>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="h-[290px] rounded-xl bg-slate-50 ring-1 ring-slate-200 grid place-items-center text-slate-500 text-sm">Loading chart...</div>
+                }
+            </div>
+        </div>
+    </section>
+    <section class="grid gap-4 xl:grid-cols-1">
+        <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h4 class="text-[15px] font-semibold text-slate-900">Daily Disbursal Trend</h4>
+                        <p class="text-slate-500 text-[12px]">Last 7 days (INR)</p>
+                    </div>
+                    <span class="inline-flex items-center rounded-full bg-indigo-600/10 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-600/20">Trend</span>
+                </div>
+            </div>
+            <div class="p-4 sm:p-5">
+                @if (!string.IsNullOrWhiteSpace(dailyDisbursalOption))
+                {
+                    <div class="overflow-x-auto">
+                        <div class="min-w-[340px]">
+                            <ErrorBoundary>
+                                <ChildContent>
+                                    <Chart Option="@dailyDisbursalOption" Width="100%" Height="310px" />
+                                </ChildContent>
+                                <ErrorContent>
+                                    <div class="h-[310px] rounded-xl bg-slate-50 ring-1 ring-slate-200 grid place-items-center text-slate-500 text-sm">Chart is temporarily unavailable.</div>
+                                </ErrorContent>
+                            </ErrorBoundary>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="h-[310px] rounded-xl bg-slate-50 ring-1 ring-slate-200 grid place-items-center text-slate-500 text-sm">Loading chart...</div>
+                }
+            </div>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(overviewError))
+    {
+        <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm text-rose-700">
+            @overviewError
+        </div>
+    }
+</div>
+@code
+{
+    private string? pipelineOption;
+    private string? dailyDisbursalOption;
+
+    private bool isLoadingOverview = true;
+    private string? overviewError;
+
+    private int totalCustomers = 0;
+    private decimal totalDisbursedCr = 0m;
+    private int loansApprovedRecentWeek = 0;
+    private int pendingLoans = 0;
+    private int approvedLoans = 0;
+    private int rejectedLoans = 0;
+    private int pendingLoans7Days = 0;
+    private int approvedLoans7Days = 0;
+    private int rejectedLoans7Days = 0;
+    private int pendingKYC = 0;
+    private int totalOverDueEmiToday = 0;
+    private decimal last30DaysDisbursedL = 0m;
+    private int totalLoans = 0;
+    private int activeLoans = 0;
+    private decimal totalDisbursed30DaysCr = 0m;
+
+    private string[] dailyLabels = Array.Empty<string>();
+    private decimal[] dailyAmounts = Array.Empty<decimal>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardOverviewAsync();
+        BuildPipelineChart();
+        BuildDailyDisbursalChart();
+    }
+    private async Task LoadDashboardOverviewAsync()
+    {
+        isLoadingOverview = true;
+        overviewError = null;
+
+        try
+        {
+            var dto = await DashboardService.GetOverviewAsync();
+
+            if (dto is null)
+            {
+                overviewError = "No dashboard data is available yet. Metrics will appear once activity starts.";
+                return;
+            }
+
+                totalCustomers = dto.TotalCustomers;
+                totalLoans = dto.TotalLoans;              // NEW
+                activeLoans = dto.ActiveLoan;             // NEW
+
+                pendingLoans = dto.PendingLoan;
+                approvedLoans = dto.ApprovedLoan;
+                rejectedLoans = dto.RejectedLoan;
+                pendingLoans7Days = dto.PendingLoanLast7Days;
+                approvedLoans7Days = dto.ApprovedLoanLast7Days;
+                rejectedLoans7Days = dto.RejectedLoanLast7Days;
+
+                totalOverDueEmiToday = dto.TotalOverDueEmiToday;
+                loansApprovedRecentWeek = dto.LoansApprovedRecentWeek;
+                pendingKYC = dto.PendingKyc;
+
+                totalDisbursedCr = dto.TotalDisbursedAmount / 10000000m;
+                totalDisbursed30DaysCr = dto.TotalDisbursedAmountIn30Days / 10000000m;
+                last30DaysDisbursedL = dto.TotalDisbursedAmountIn30Days / 100000m;
+
+
+            if (dto.Last7DaysDisbursement is not null && dto.Last7DaysDisbursement.Count > 0)
+            {
+                dailyLabels = dto.Last7DaysDisbursement
+                    .OrderBy(x => x.Date)
+                    .Select(x => x.Date.ToString("dd MMM"))
+                    .ToArray();
+                dailyAmounts = dto.Last7DaysDisbursement
+                    .OrderBy(x => x.Date)
+                    .Select(x => x.Amount)
+                    .ToArray();
+            }
+            else
+            {
+                dailyLabels = Array.Empty<string>();
+                dailyAmounts = Array.Empty<decimal>();
+                last30DaysDisbursedL = 0m;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            overviewError = "Dashboard data is temporarily unavailable right now. Please try again in a few moments.";
+        }
+        catch (NotSupportedException)
+        {
+            overviewError = "Dashboard data could not be processed right now. Please try again in a few moments.";
+        }
+        catch (Exception)
+        {
+            overviewError = "Dashboard insights are not available at the moment. Please try again shortly.";
+        }
+        finally
+        {
+            isLoadingOverview = false;
+        }
+    }
+    private void BuildPipelineChart()
+    {
+    var maxValue = new[] { pendingLoans7Days, approvedLoans7Days, rejectedLoans7Days }.Max();
+
+    var dominant = pendingLoans7Days == maxValue ? "Pending"
+                   : approvedLoans7Days == maxValue ? "Approved"
+                   : "Rejected";
+
+    var pipelineObj = new Dictionary<string, object?>
+    {
+        ["backgroundColor"] = "transparent",
+
+        ["tooltip"] = new Dictionary<string, object?>
+        {
+            ["trigger"] = "item",
+            ["backgroundColor"] = "#111827",
+            ["borderWidth"] = 0,
+            ["textStyle"] = new Dictionary<string, object?>
+            {
+                ["color"] = "#ffffff"
+            },
+            ["formatter"] = "{b}<br/><b>{c}</b> Applications ({d}%)"
+        },
+
+        ["animationDuration"] = 1800,
+        ["animationEasing"] = "cubicOut",
+
+        ["graphic"] = new List<object?>
+        {
+            // Glass Core
+            new Dictionary<string, object?>
+            {
+                ["type"] = "circle",
+                ["left"] = "center",
+                ["top"] = "center",
+                ["shape"] = new Dictionary<string, object?> { ["r"] = 70 },
+                ["style"] = new Dictionary<string, object?>
+                {
+                    ["fill"] = "#ffffff",
+                    ["shadowBlur"] = 40,
+                    ["shadowColor"] = "rgba(79,70,229,0.25)"
+                }
+            },
+
+            // Dominant Status Text
+            new Dictionary<string, object?>
+            {
+                ["type"] = "text",
+                ["left"] = "center",
+                ["top"] = "40%",
+                ["style"] = new Dictionary<string, object?>
+                {
+                    ["text"] = dominant,
+                    ["textAlign"] = "center",
+                    ["fill"] = "#111827",
+                    ["fontSize"] = 16,
+                    ["fontWeight"] = 600
+                }
+            },
+
+            // Total Applications
+            new Dictionary<string, object?>
+            {
+                ["type"] = "text",
+                ["left"] = "center",
+                ["top"] = "52%",
+                ["style"] = new Dictionary<string, object?>
+                {
+                    ["text"] = $"{PipelineTotal}",
+                    ["textAlign"] = "center",
+                    ["fill"] = "#4F46E5",
+                    ["fontSize"] = 28,
+                    ["fontWeight"] = "bold"
+                }
+            },
+
+            // Approval Rate
+            new Dictionary<string, object?>
+            {
+                ["type"] = "text",
+                ["left"] = "center",
+                ["top"] = "64%",
+                ["style"] = new Dictionary<string, object?>
+                {
+                    ["text"] = $"Approval {ApprovalRate:0.0}%",
+                    ["textAlign"] = "center",
+                    ["fill"] = "#6B7280",
+                    ["fontSize"] = 12
+                }
+            }
+        },
+
+        ["series"] = new List<object?>
+        {
+            // Inner subtle glow ring
+            new Dictionary<string, object?>
+            {
+                ["type"] = "pie",
+                ["radius"] = new[] { "60%", "63%" },
+                ["silent"] = true,
+                ["label"] = new Dictionary<string, object?> { ["show"] = false },
+                ["data"] = new[]
+                {
+                    new Dictionary<string, object?> { ["value"] = 100 }
+                },
+                ["itemStyle"] = new Dictionary<string, object?>
+                {
+                    ["color"] = "rgba(99,102,241,0.15)"
+                }
+            },
+
+            // Main Ring
+            new Dictionary<string, object?>
+            {
+                ["type"] = "pie",
+                ["radius"] = new[] { "68%", "88%" },
+                ["center"] = new[] { "50%", "50%" },
+
+                ["itemStyle"] = new Dictionary<string, object?>
+                {
+                    ["borderRadius"] = 30,
+                    ["borderColor"] = "#ffffff",
+                    ["borderWidth"] = 8,
+                    ["shadowBlur"] = 35,
+                    ["shadowColor"] = "rgba(0,0,0,0.2)"
+                },
+
+                ["label"] = new Dictionary<string, object?>
+                {
+                    ["show"] = false
+                },
+
+                ["emphasis"] = new Dictionary<string, object?>
+                {
+                    ["scale"] = true,
+                    ["scaleSize"] = 22,
+                    ["itemStyle"] = new Dictionary<string, object?>
+                    {
+                        ["shadowBlur"] = 80,
+                        ["shadowColor"] = "rgba(0,0,0,0.35)"
+                    }
+                },
+
+                ["data"] = new List<object?>
+                {
+                    new { value = pendingLoans7Days, name = "Pending", itemStyle = new { color = "#F59E0B" } },
+                    new { value = approvedLoans7Days, name = "Approved", itemStyle = new { color = "#10B981" } },
+                    new { value = rejectedLoans7Days, name = "Rejected", itemStyle = new { color = "#EF4444" } }
+                }
+            }
+        }
+    };
+
+    pipelineOption = JsonSerializer.Serialize(pipelineObj);
+}
+
+    
+
+    private void BuildDailyDisbursalChart()
+    {
+        var dailyObj = new Dictionary<string, object?>
+        {
+            ["tooltip"] = new Dictionary<string, object?> { ["trigger"] = "axis" },
+            ["grid"] = new Dictionary<string, object?>
+            {
+                ["left"] = "5%",
+                ["right"] = "5%",
+                ["top"] = "12%",
+                ["bottom"] = "10%",
+                ["containLabel"] = true
+            },
+            ["xAxis"] = new Dictionary<string, object?>
+            {
+                ["type"] = "category",
+                ["data"] = dailyLabels,
+                ["axisTick"] = new Dictionary<string, object?> { ["show"] = false },
+                ["axisLine"] = new Dictionary<string, object?>
+                {
+                    ["lineStyle"] = new Dictionary<string, object?> { ["color"] = "#CBD5E1" }
+                },
+                ["axisLabel"] = new Dictionary<string, object?> { ["color"] = "#334155" }
+            },
+            ["yAxis"] = new Dictionary<string, object?>
+            {
+                ["type"] = "value",
+                ["axisLine"] = new Dictionary<string, object?> { ["show"] = false },
+                ["splitLine"] = new Dictionary<string, object?>
+                {
+                    ["lineStyle"] = new Dictionary<string, object?> { ["color"] = "#E2E8F0" }
+                },
+                ["axisLabel"] = new Dictionary<string, object?>
+                {
+                    ["color"] = "#334155",
+                    ["formatter"] = "INR {value}"
+                }
+            },
+            ["series"] = new List<object?>
+            {
+                new Dictionary<string, object?>
+                {
+                    ["name"] = "Disbursed",
+                    ["type"] = "bar",
+                    ["data"] = dailyAmounts,
+                    ["barWidth"] = "45%",
+                    ["itemStyle"] = new Dictionary<string, object?>
+                    {
+                        ["color"] = "#4F46E5",
+                        ["borderRadius"] = new[] { 8, 8, 0, 0 }
+                    }
+                }
+            }
+        };
+
+        dailyDisbursalOption = JsonSerializer.Serialize(dailyObj);
+    }
+
+    private int PipelineTotal => pendingLoans7Days + approvedLoans7Days + rejectedLoans7Days;
+    private decimal ApprovalRate => PipelineTotal == 0 ? 0 : (approvedLoans7Days * 100m) / PipelineTotal;
+    private decimal RejectionRate => PipelineTotal == 0 ? 0 : (rejectedLoans7Days * 100m) / PipelineTotal;
+    private RenderFragment MetricTile(string label, string value, string icon, string toneClass) => @<div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm p-4 min-w-0">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">@label</p>
+                <p class="mt-1 text-lg sm:text-xl font-semibold text-slate-900 truncate">@value</p>
+            </div>
+            <span class="grid h-10 w-10 place-items-center rounded-lg bg-white ring-1 ring-slate-200 shrink-0">
+                <span class="material-symbols-outlined text-[20px] text-slate-700">@icon</span>
+            </span>
+
+        </div>
+    </div>;
+
+    
+ 
+
+
+
+}

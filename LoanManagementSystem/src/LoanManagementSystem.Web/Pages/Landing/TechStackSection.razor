@@ -1,0 +1,59 @@
+<section class="relative overflow-hidden">
+
+    <!-- Background Split (Behind Everything) -->
+    <div class="absolute inset-0 bg-gradient-to-r 
+                from-indigo-600 via-white to-violet-600 -z-10">
+    </div>
+
+    <!-- Soft Center Glass Blend -->
+    <div class="absolute inset-0 flex justify-center pointer-events-none -z-10">
+        <div class="w-[500px] h-full bg-white/40 blur-3xl opacity-60"></div>
+    </div>
+
+    <div class="relative z-10 py-6">
+
+        <!-- Heading -->
+        <div class="max-w-7xl mx-auto px-6 mb-4">
+            <p class="text-center text-xs sm:text-sm uppercase tracking-[0.22em] 
+                      text-black font-semibold">
+                Built On Reliable Technology
+            </p>
+        </div>
+
+        <!-- Rail -->
+        <div class="tech-train whitespace-nowrap w-max text-center">
+
+            @foreach (var item in StackItems)
+            {
+                <span class="mx-10 text-xl font-bold text-black tracking-wide">
+                    @item
+                </span>
+                <span class="mx-6 text-black/50 text-xl font-bold">•</span>
+            }
+
+            @foreach (var item in StackItems)
+            {
+                <span class="mx-10 text-xl font-bold text-black tracking-wide">
+                    @item
+                </span>
+                <span class="mx-6 text-black/50 text-xl font-bold">•</span>
+            }
+
+        </div>
+
+    </div>
+
+</section>
+
+@code {
+    private readonly string[] StackItems =
+    {
+        "Blazor WASM",
+        ".NET Core",
+        "SQL Server",
+        "Entity Framework",
+        "Tailwind CSS",
+        "REST APIs",
+        "JWT Authentication"
+    };
+}

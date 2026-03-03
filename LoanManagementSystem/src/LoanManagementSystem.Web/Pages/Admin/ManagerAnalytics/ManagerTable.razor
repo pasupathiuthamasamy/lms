@@ -1,0 +1,86 @@
+@using LoanManagementSystem.Core.DTOs.Admin
+
+@if (Rows is null || !Rows.Any())
+{
+    <div class="text-sm text-slate-500">No manager records are available for the selected view.</div>
+}
+else
+{
+    <table class="min-w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr class="text-left text-slate-600">
+                <th class="px-4 py-3">Manager</th>
+                <th class="px-4 py-3 text-center">KYC Approved</th>
+                <th class="px-4 py-3 text-center">KYC Rejected</th>
+                <th class="px-4 py-3 text-center">Loan Approved</th>
+                <th class="px-4 py-3 text-center">Loan Rejected</th>
+                <th class="px-4 py-3 text-center">Approved Amount</th>
+                <th class="px-4 py-3 text-center">Loan Approval %</th>
+                <th class="px-4 py-3 text-center">Total Actions</th>
+                <th class="px-4 py-3 text-center">Last Activity</th>
+                <th class="px-4 py-3 text-center">Activity</th>
+            </tr>
+        </thead>
+
+        <tbody class="divide-y divide-slate-200">
+            @foreach (var m in Rows)
+            {
+                <tr class="hover:bg-slate-50">
+                    <!-- Manager Info -->
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-900">@m.ManagerName</div>
+                        <div class="text-xs text-slate-500">@m.Email</div>
+                    </td>
+
+                    <!-- KYC -->
+                    <td class="px-4 py-3 text-center">@m.KycApprovals</td>
+                    <td class="px-4 py-3 text-center">@m.KycRejections</td>
+
+                    <!-- Loans -->
+                    <td class="px-4 py-3 text-center">@m.LoanApprovals</td>
+                    <td class="px-4 py-3 text-center">@m.LoanRejections</td>
+
+                    <!-- Approved Amount -->
+                    <td class="px-4 py-3 text-center font-semibold text-emerald-600">
+                        ₹ @m.ApprovedAmount.ToString("N0")
+                    </td>
+
+                    <!-- ⭐ Loan Approval Rate -->
+                    <td class="px-4 py-3 text-center font-semibold text-indigo-600">
+                        @m.LoanApprovalRate.ToString("0.##") %
+                    </td>
+
+                    <!-- Total Actions -->
+                    <td class="px-4 py-3 text-center font-semibold">
+                        @m.TotalActions
+                    </td>
+
+                    <!-- Last Activity -->
+                    <td class="px-4 py-3 text-center text-xs text-slate-500">
+                        @(m.LastActionAt?.ToString("dd MMM yyyy") ?? "-")
+                    </td>
+
+                    <!-- Activity Badge -->
+                    <td class="px-4 py-3 text-center">
+                        @if (m.TotalActions > 0)
+                        {
+                            <span class="px-2 py-1 rounded-full text-xs bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                                Active
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="px-2 py-1 rounded-full text-xs bg-amber-50 text-amber-700 ring-1 ring-amber-200">
+                                Idle
+                            </span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code{
+    [Parameter] public IEnumerable<ManagerPerformanceRowDto>? Rows { get; set; }
+}

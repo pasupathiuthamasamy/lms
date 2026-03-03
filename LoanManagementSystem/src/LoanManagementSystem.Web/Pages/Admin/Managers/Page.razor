@@ -1,0 +1,829 @@
+@page "/admin/managers"
+@using LoanManagementSystem.Core.DTOs.Admin
+@using LoanManagementSystem.Core.DTOs.Common
+@using LoanManagementSystem.Core.Meta
+@using LoanManagementSystem.Web.Services.Admin
+@inject AdminManagerService ManagerService
+
+@if (isLoading)
+{
+    <div class="p-6 text-sm text-slate-600">Loading managers…</div>
+}
+else if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="p-4 text-sm text-rose-700 bg-rose-50 ring-1 ring-rose-200 rounded-xl">
+        @loadError
+    </div>
+}
+else
+{
+    <div class="space-y-6">
+
+        @* Header with Create button *@
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-lg font-semibold text-slate-900">Managers</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    @(meta?.TotalItems ?? 0) total managers
+                </p>
+            </div>
+            <button type="button"
+                    class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white
+                           shadow-sm hover:bg-indigo-500 transition"
+                    @onclick="OpenCreateForm">
+                <span class="material-symbols-outlined text-[18px]">person_add</span>
+                Add Manager
+            </button>
+        </div>
+
+        @* Manager Table *@
+        <div class="rounded-2xl ring-1 ring-slate-200 bg-white overflow-hidden">
+            <div class="hidden sm:block overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50">
+                        <tr class="text-left text-slate-600">
+                            <th class="px-4 py-3 font-semibold">Manager</th>
+                            <th class="px-4 py-3 font-semibold">Phone</th>
+                            <th class="px-4 py-3 font-semibold">Status</th>
+                            <th class="px-4 py-3 font-semibold">Joined</th>
+                            <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        @foreach (var m in managers)
+                        {
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-600 text-white text-xs font-bold ring-1 ring-indigo-500/30">
+                                            @GetInitials(m.FullName)
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-slate-900 truncate">@m.FullName</p>
+                                            <p class="text-xs text-slate-500 truncate">@m.Email</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-slate-700">
+                                    @(m.PhoneNumber ?? "-")
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if (m.IsActive)
+                                    {
+                                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1
+                                                     bg-emerald-500/10 text-emerald-800 ring-emerald-600/20">
+                                            Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1
+                                                     bg-slate-500/10 text-slate-700 ring-slate-500/20">
+                                            Inactive
+                                        </span>
+                                    }
+                                </td>
+                                <td class="px-4 py-3 text-xs text-slate-500">
+                                    @m.CreatedAt.ToString("dd MMM yyyy")
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex justify-end gap-2">
+                                        <button type="button"
+                                                class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-900
+                                                       ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                                                @onclick="@(() => ViewManagerDetail(m.ManagerId))">
+                                            <span class="material-symbols-outlined text-[16px]">visibility</span>
+                                            View
+                                        </button>
+                                        <button type="button"
+                                                class="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700
+                                                       ring-1 ring-amber-200 hover:bg-amber-100 transition"
+                                                @onclick="@(() => OpenEditForm(m))">
+                                            <span class="material-symbols-outlined text-[16px]">edit</span>
+                                            Edit
+                                        </button>
+                                        @if (m.IsActive)
+                                        {
+                                            <button type="button"
+                                                    class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700
+                                                           ring-1 ring-rose-200 hover:bg-rose-100 transition"
+                                                    @onclick="@(() => OpenDeleteConfirm(m))">
+                                                <span class="material-symbols-outlined text-[16px]">delete</span>
+                                                Deactivate
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (!managers.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">
+                                    No managers found.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* Mobile cards *@
+            <div class="sm:hidden divide-y divide-slate-200">
+                @foreach (var m in managers)
+                {
+                    <div class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-900 truncate">@m.FullName</p>
+                            <p class="text-xs text-slate-500 truncate">@m.Email</p>
+                            <p class="text-[11px] text-slate-600 mt-1">
+                                @(m.IsActive ? "Active" : "Inactive") · Joined @m.CreatedAt.ToString("dd MMM yyyy")
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 gap-1.5">
+                            <button type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-900
+                                           ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                                    @onclick="@(() => ViewManagerDetail(m.ManagerId))">
+                                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                            </button>
+                            <button type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700
+                                           ring-1 ring-amber-200 hover:bg-amber-100 transition"
+                                    @onclick="@(() => OpenEditForm(m))">
+                                <span class="material-symbols-outlined text-[16px]">edit</span>
+                            </button>
+                            @if (m.IsActive)
+                            {
+                                <button type="button"
+                                        class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700
+                                               ring-1 ring-rose-200 hover:bg-rose-100 transition"
+                                        @onclick="@(() => OpenDeleteConfirm(m))">
+                                    <span class="material-symbols-outlined text-[16px]">delete</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (!managers.Any())
+                {
+                    <div class="px-4 py-10 text-center text-sm text-slate-500">
+                        No managers found.
+                    </div>
+                }
+            </div>
+
+            @* Pagination *@
+            @if (meta is not null && meta.TotalPages > 1)
+            {
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between bg-white px-4 py-3 border-t border-slate-200">
+                    <p class="text-xs text-slate-500">
+                        Page @meta.Page of @meta.TotalPages (@meta.TotalItems total)
+                    </p>
+                    <div class="flex items-center justify-end gap-2">
+                        <button class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200 transition
+                                       disabled:opacity-50 disabled:cursor-not-allowed"
+                                @onclick="PrevPage" disabled="@(!meta.HasPrevious)">
+                            Prev
+                        </button>
+
+                        @for (int i = 1; i <= meta.TotalPages; i++)
+                        {
+                            var pageNum = i;
+                            <button class="rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition
+                                           @(pageNum == meta.Page
+                                               ? "bg-indigo-600 text-white ring-indigo-600"
+                                               : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-100")"
+                                    @onclick="@(() => GoToPage(pageNum))">
+                                @pageNum
+                            </button>
+                        }
+
+                        <button class="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition
+                                       disabled:opacity-50 disabled:cursor-not-allowed"
+                                @onclick="NextPage" disabled="@(!meta.HasNext)">
+                            Next
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@* Create Manager Modal *@
+@if (showCreateForm)
+{
+    <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm grid place-items-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-slate-900">Create New Manager</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Fill in the details below</p>
+                </div>
+                <button type="button"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 transition"
+                        @onclick="CloseCreateForm">
+                    <span class="material-symbols-outlined text-[18px] text-slate-600">close</span>
+                </button>
+            </div>
+
+            <div class="px-5 py-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
+                    <input type="text"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter full name"
+                           @bind="createDto.FullName" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email *</label>
+                    <input type="email"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter email address"
+                           @bind="createDto.Email" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password *</label>
+                    <input type="password"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Min 6 characters"
+                           @bind="createDto.Password" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Phone Number</label>
+                    <input type="tel"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter phone number"
+                           @bind="createDto.PhoneNumber" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(createError))
+                {
+                    <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-2.5 text-xs text-rose-700 font-medium">
+                        @createError
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(createSuccess))
+                {
+                    <div class="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 px-4 py-2.5 text-xs text-emerald-700 font-medium">
+                        @createSuccess
+                    </div>
+                }
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-900
+                               ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                        @onclick="CloseCreateForm"
+                        disabled="@isCreating">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white
+                               hover:bg-indigo-500 transition disabled:opacity-60"
+                        @onclick="SubmitCreateManager"
+                        disabled="@isCreating">
+                    @if (isCreating)
+                    {
+                        <span class="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Creating…</span>
+                    }
+                    else
+                    {
+                        <span class="material-symbols-outlined text-[16px]">check</span>
+                        <span>Create Manager</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Manager Detail Modal *@
+@if (showDetailModal && selectedManager is not null)
+{
+    <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm grid place-items-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-slate-900">Manager Details</p>
+                    <p class="text-xs text-slate-500 mt-0.5">@selectedManager.FullName</p>
+                </div>
+                <button type="button"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 transition"
+                        @onclick="CloseDetailModal">
+                    <span class="material-symbols-outlined text-[18px] text-slate-600">close</span>
+                </button>
+            </div>
+
+            <div class="px-5 py-5 space-y-3">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="grid h-16 w-16 place-items-center rounded-2xl bg-indigo-600 text-white text-lg font-bold ring-2 ring-indigo-500/30">
+                        @GetInitials(selectedManager.FullName)
+                    </div>
+                    <div>
+                        <p class="text-lg font-bold text-slate-900">@selectedManager.FullName</p>
+                        <p class="text-sm text-slate-500">@selectedManager.Email</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    @DetailRow("Phone", selectedManager.PhoneNumber ?? "-")
+                    @DetailRow("Status", selectedManager.IsActive ? "Active" : "Inactive")
+                    @DetailRow("Joined", selectedManager.CreatedAt.ToString("dd MMM yyyy"))
+                </div>
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-end">
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-900
+                               ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                        @onclick="CloseDetailModal">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Edit Manager Modal *@
+@if (showEditForm)
+{
+    <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm grid place-items-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-slate-900">Edit Manager</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Update manager details</p>
+                </div>
+                <button type="button"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 transition"
+                        @onclick="CloseEditForm">
+                    <span class="material-symbols-outlined text-[18px] text-slate-600">close</span>
+                </button>
+            </div>
+
+            <div class="px-5 py-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
+                    <input type="text"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter full name"
+                           @bind="editDto.FullName" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email *</label>
+                    <input type="email"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter email address"
+                           @bind="editDto.Email" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Phone Number</label>
+                    <input type="tel"
+                           class="w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 shadow-sm
+                                  focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                           placeholder="Enter phone number"
+                           @bind="editDto.PhoneNumber" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(editError))
+                {
+                    <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-2.5 text-xs text-rose-700 font-medium">
+                        @editError
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(editSuccess))
+                {
+                    <div class="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 px-4 py-2.5 text-xs text-emerald-700 font-medium">
+                        @editSuccess
+                    </div>
+                }
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-900
+                               ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                        @onclick="CloseEditForm"
+                        disabled="@isEditing">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white
+                               hover:bg-indigo-500 transition disabled:opacity-60"
+                        @onclick="SubmitEditManager"
+                        disabled="@isEditing">
+                    @if (isEditing)
+                    {
+                        <span class="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Saving…</span>
+                    }
+                    else
+                    {
+                        <span class="material-symbols-outlined text-[16px]">check</span>
+                        <span>Save Changes</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Delete Confirmation Modal *@
+@if (showDeleteConfirm && deleteTarget is not null)
+{
+    <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm grid place-items-center p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-white ring-1 ring-slate-200 shadow-xl overflow-hidden">
+            <div class="px-5 py-5 space-y-4">
+                <div class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-100">
+                    <span class="material-symbols-outlined text-rose-600 text-[24px]">warning</span>
+                </div>
+
+                <div class="text-center">
+                    <p class="text-sm font-bold text-slate-900">Deactivate Manager</p>
+                    <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                        Are you sure you want to deactivate
+                        <span class="font-semibold text-slate-700">@deleteTarget.FullName</span>?
+                        This manager will be marked as inactive and will no longer be able to log in.
+                    </p>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(deleteError))
+                {
+                    <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-2.5 text-xs text-rose-700 font-medium">
+                        @deleteError
+                    </div>
+                }
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        class="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-900
+                               ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                        @onclick="CloseDeleteConfirm"
+                        disabled="@isDeleting">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white
+                               hover:bg-rose-500 transition disabled:opacity-60"
+                        @onclick="ConfirmDelete"
+                        disabled="@isDeleting">
+                    @if (isDeleting)
+                    {
+                        <span class="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Deactivating…</span>
+                    }
+                    else
+                    {
+                        <span class="material-symbols-outlined text-[16px]">delete</span>
+                        <span>Deactivate</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AdminManagerDto> managers = new();
+    private PaginationMeta? meta;
+    private int currentPage = 1;
+    private int pageSize = 6;
+
+    private bool isLoading = true;
+    private string? loadError;
+
+    // Create form
+    private bool showCreateForm;
+    private bool isCreating;
+    private string? createError;
+    private string? createSuccess;
+    private CreateManagerDto createDto = new();
+
+    // Edit form
+    private bool showEditForm;
+    private bool isEditing;
+    private string? editError;
+    private string? editSuccess;
+    private Guid editManagerId;
+    private UpdateManagerDto editDto = new();
+
+    // Delete confirmation
+    private bool showDeleteConfirm;
+    private bool isDeleting;
+    private string? deleteError;
+    private AdminManagerDto? deleteTarget;
+
+    // Detail modal
+    private bool showDetailModal;
+    private AdminManagerDetailDto? selectedManager;
+    private bool isLoadingDetail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadManagersAsync();
+    }
+
+    private async Task LoadManagersAsync()
+    {
+        try
+        {
+            isLoading = true;
+            loadError = null;
+
+            var pagination = new PaginationDto { PageNumber = currentPage, PageSize = pageSize };
+            var result = await ManagerService.GetManagersAsync(pagination);
+
+            if (result?.Success == true && result.Data is not null)
+            {
+                managers = result.Data.Items?.ToList() ?? new();
+                meta = result.Data.Meta;
+            }
+            else
+            {
+                managers = new();
+                meta = null;
+                loadError = "Failed to load managers.";
+            }
+        }
+        catch
+        {
+            managers = new();
+            meta = null;
+            loadError = "Manager data is not available right now. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task GoToPage(int page)
+    {
+        currentPage = page;
+        await LoadManagersAsync();
+    }
+
+    private async Task PrevPage()
+    {
+        if (meta?.HasPrevious == true)
+        {
+            currentPage--;
+            await LoadManagersAsync();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (meta?.HasNext == true)
+        {
+            currentPage++;
+            await LoadManagersAsync();
+        }
+    }
+
+    // Create form
+    private void OpenCreateForm()
+    {
+        createDto = new CreateManagerDto();
+        createError = null;
+        createSuccess = null;
+        isCreating = false;
+        showCreateForm = true;
+    }
+
+    private void CloseCreateForm()
+    {
+        showCreateForm = false;
+        createDto = new CreateManagerDto();
+        createError = null;
+        createSuccess = null;
+    }
+
+    private async Task SubmitCreateManager()
+    {
+        createError = null;
+        createSuccess = null;
+
+        if (string.IsNullOrWhiteSpace(createDto.FullName) ||
+            string.IsNullOrWhiteSpace(createDto.Email) ||
+            string.IsNullOrWhiteSpace(createDto.Password))
+        {
+            createError = "Full name, email, and password are required.";
+            return;
+        }
+
+        if (createDto.Password.Length < 6)
+        {
+            createError = "Password must be at least 6 characters.";
+            return;
+        }
+
+        try
+        {
+            isCreating = true;
+            StateHasChanged();
+
+            var result = await ManagerService.CreateManagerAsync(createDto);
+
+            if (result?.Success == true)
+            {
+                createSuccess = $"Manager '{result.Data?.FullName}' created successfully!";
+                StateHasChanged();
+
+                await Task.Delay(1500);
+                CloseCreateForm();
+                currentPage = 1;
+                await LoadManagersAsync();
+            }
+            else
+            {
+                createError = result?.Error?.Message ?? "Failed to create manager.";
+            }
+        }
+        catch
+        {
+            createError = "An error occurred. Please try again.";
+        }
+        finally
+        {
+            isCreating = false;
+        }
+    }
+
+    // Detail modal
+    private async Task ViewManagerDetail(Guid managerId)
+    {
+        showDetailModal = true;
+        isLoadingDetail = true;
+        selectedManager = null;
+        StateHasChanged();
+
+        try
+        {
+            selectedManager = await ManagerService.GetManagerDetailAsync(managerId);
+        }
+        catch
+        {
+            selectedManager = null;
+        }
+        finally
+        {
+            isLoadingDetail = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CloseDetailModal()
+    {
+        showDetailModal = false;
+        selectedManager = null;
+    }
+
+    // Edit form
+    private void OpenEditForm(AdminManagerDto m)
+    {
+        editManagerId = m.ManagerId;
+        editDto = new UpdateManagerDto
+        {
+            FullName = m.FullName,
+            Email = m.Email,
+            PhoneNumber = m.PhoneNumber,
+        };
+        editError = null;
+        editSuccess = null;
+        isEditing = false;
+        showEditForm = true;
+    }
+
+    private void CloseEditForm()
+    {
+        showEditForm = false;
+        editDto = new UpdateManagerDto();
+        editError = null;
+        editSuccess = null;
+    }
+
+    private async Task SubmitEditManager()
+    {
+        editError = null;
+        editSuccess = null;
+
+        if (string.IsNullOrWhiteSpace(editDto.FullName) ||
+            string.IsNullOrWhiteSpace(editDto.Email))
+        {
+            editError = "Full name and email are required.";
+            return;
+        }
+
+        try
+        {
+            isEditing = true;
+            StateHasChanged();
+
+            var result = await ManagerService.UpdateManagerAsync(editManagerId, editDto);
+
+            if (result?.Success == true)
+            {
+                editSuccess = "Manager updated successfully!";
+                StateHasChanged();
+
+                await Task.Delay(1200);
+                CloseEditForm();
+                await LoadManagersAsync();
+            }
+            else
+            {
+                editError = result?.Error?.Message ?? "Failed to update manager.";
+            }
+        }
+        catch
+        {
+            editError = "An error occurred. Please try again.";
+        }
+        finally
+        {
+            isEditing = false;
+        }
+    }
+
+    // Delete confirmation
+    private void OpenDeleteConfirm(AdminManagerDto m)
+    {
+        deleteTarget = m;
+        deleteError = null;
+        isDeleting = false;
+        showDeleteConfirm = true;
+    }
+
+    private void CloseDeleteConfirm()
+    {
+        showDeleteConfirm = false;
+        deleteTarget = null;
+        deleteError = null;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (deleteTarget is null) return;
+
+        deleteError = null;
+
+        try
+        {
+            isDeleting = true;
+            StateHasChanged();
+
+            var result = await ManagerService.SoftDeleteManagerAsync(deleteTarget.ManagerId);
+
+            if (result?.Success == true)
+            {
+                CloseDeleteConfirm();
+                await LoadManagersAsync();
+            }
+            else
+            {
+                deleteError = result?.Error?.Message ?? "Failed to deactivate manager.";
+            }
+        }
+        catch
+        {
+            deleteError = "An error occurred. Please try again.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private string GetInitials(string name)
+    {
+        return string.Join("", name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(s => char.ToUpperInvariant(s[0])));
+    }
+
+    private RenderFragment DetailRow(string label, string value) =>
+        @<div class="contents">
+            <p class="text-slate-500 font-medium">@label</p>
+            <p class="text-slate-900">@value</p>
+        </div>;
+}

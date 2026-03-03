@@ -1,0 +1,649 @@
+@page "/manager/loan-review/{LoanId:guid}"
+@layout ManagerCleanLayout
+@using LoanManagementSystem.Core.DTOs.Manager
+@using LoanManagementSystem.Core.Enums
+@using DocType = LoanManagementSystem.Core.Enums.DocumentType
+@using LoanManagementSystem.Web.Services
+@inject NavigationManager Navigation
+@inject ManagerService LoanService
+@inject NavigationManager Nav
+@inject AuthStateService AuthState
+
+<div class="min-h-screen bg-slate-50">
+    @* ── Sticky header ── *@
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-indigo-700 via-indigo-600 to-indigo-700 shadow-[0_4px_24px_-6px_rgba(67,56,202,0.45)]">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6 py-3.5">
+            <div class="flex items-center justify-between gap-4">
+                <button class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/20 hover:bg-white/20 transition shrink-0"
+                        @onclick="GoBack">
+                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+                    Back
+                </button>
+
+                <div class="min-w-0 text-right">
+                    <p class="text-sm font-bold text-white tracking-tight truncate">Loan Application Review</p>
+                    <p class="text-[11px] text-white/75 truncate">@(data?.User?.Email ?? "")</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    @if (isLoading)
+    {
+        <div class="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-200 border-t-indigo-600"></div>
+            <span class="text-sm text-slate-500">Loading loan details…</span>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="min-h-[60vh] flex items-center justify-center">
+            <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-6 py-4 text-sm text-rose-700">@errorMessage</div>
+        </div>
+    }
+    else if (data == null || data.Loan == null || data.User == null || data.LoanType == null)
+    {
+        <div class="min-h-[60vh] flex items-center justify-center">
+            <div class="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-6 py-4 text-sm text-rose-700">Invalid loan data received.</div>
+        </div>
+    }
+    else
+    {
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 py-6 space-y-6">
+
+        @* ── Page title bar ── *@
+        <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="relative pl-4">
+                    <span class="absolute left-0 top-0.5 h-9 w-1 rounded-full bg-indigo-600"></span>
+                    <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Loan Application Review</h1>
+                    <p class="text-[12px] text-slate-500 mt-0.5">Review applicant profile, loan eligibility, and submitted documents</p>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1 @LoanStatusBadge">
+                        @LoanStatusText
+                    </span>
+                    <span class="text-[11px] font-semibold @(data?.Loan?.LoanStatus == LoanStatus.Applied ? "text-amber-600" : "text-emerald-600")">
+                        @(data?.Loan?.LoanStatus == LoanStatus.Applied ? "Action required" : "Decision completed")
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+            @* ── Left column ── *@
+            <div class="lg:col-span-2 space-y-5">
+
+                @* Applicant Details *@
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white">
+                            <span class="material-symbols-outlined text-[16px]">person</span>
+                        </span>
+                        <h3 class="text-[15px] font-semibold text-slate-900">Applicant Details</h3>
+                    </div>
+                    <div class="p-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white text-sm font-bold ring-1 ring-indigo-500/30">
+                                        @(data?.User.FullName?.Length > 1 ? data.User.FullName[..2].ToUpper() : "NA")
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-900 truncate">@data?.User.FullName</p>
+                                        <p class="text-[11px] text-slate-500 truncate">@data?.User.Email</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3 pt-1">
+                                    <div>
+                                        <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Phone</p>
+                                        <p class="text-sm text-slate-700 mt-0.5">@data?.User.PhoneNumber</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Date of Birth</p>
+                                        <p class="text-sm text-slate-700 mt-0.5">@data?.User.DateOfBirth.ToString("dd MMM yyyy")</p>
+                                    </div>
+                                    <div class="col-span-2">
+                                        <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">KYC Status</p>
+                                        <span class="inline-flex items-center gap-1.5 mt-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1
+                                                     @(data!.User.IsKycCompleted
+                                                         ? "bg-emerald-500/10 text-emerald-800 ring-emerald-600/20"
+                                                         : "bg-rose-500/10 text-rose-800 ring-rose-600/20")">
+                                            <span class="material-symbols-outlined text-[14px]">@(data.User.IsKycCompleted ? "verified" : "warning")</span>
+                                            @(data.User.IsKycCompleted ? "Verified" : "Pending")
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 ring-1 ring-slate-200 p-5">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Credit Score</p>
+                                <p class="text-4xl font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text text-transparent mt-1">
+                                    @data.Loan.CreditScoreAtApproval
+                                </p>
+                                <div class="w-24 h-1.5 rounded-full bg-slate-200 mt-3 overflow-hidden">
+                                    <div class="h-full rounded-full bg-emerald-500" style="width: @(Math.Min((data.Loan.CreditScoreAtApproval) / 9.0, 100))%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* Loan Type Info *@
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-purple-600 text-white">
+                            <span class="material-symbols-outlined text-[16px]">category</span>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-[15px] font-semibold text-slate-900">@data.LoanType.LoanName</h3>
+                            <p class="text-[11px] text-slate-500 truncate">@data.LoanType.Description</p>
+                        </div>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <div class="flex flex-wrap gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-600/20">
+                                <span class="material-symbols-outlined text-[14px]">percent</span>
+                                Interest: @data.LoanType.Interest%
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-1 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-600/20">
+                                <span class="material-symbols-outlined text-[14px]">schedule</span>
+                                Tenure: @data.Loan.TenureMonths Months
+                            </span>
+                        </div>
+
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Eligibility Criteria</p>
+                            <p class="text-sm text-slate-600 whitespace-pre-line leading-relaxed">@data.LoanType.Eligibility</p>
+                        </div>
+                    </div>
+                </div>
+
+                @* Loan Financials *@
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-600 text-white">
+                            <span class="material-symbols-outlined text-[16px]">account_balance</span>
+                        </span>
+                        <h3 class="text-[15px] font-semibold text-slate-900">Loan Financials</h3>
+                    </div>
+                    <div class="p-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
+                                <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500 to-emerald-400"></div>
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Requested Amount</p>
+                                <p class="text-lg font-bold text-slate-900 mt-1">₹@data.Loan.PrincipalAmount.ToString("N2")</p>
+                            </div>
+                            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
+                                <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500 to-amber-400"></div>
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Interest Amount</p>
+                                <p class="text-lg font-bold text-slate-900 mt-1">₹@data.Loan.InterestAmount.ToString("N2")</p>
+                            </div>
+                            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
+                                <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-indigo-500 to-indigo-400"></div>
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Loan Amount</p>
+                                <p class="text-lg font-bold text-slate-900 mt-1">₹@data.Loan.LoanAmount.ToString("N2")</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* Documents Required *@
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-500 text-white">
+                            <span class="material-symbols-outlined text-[16px]">checklist</span>
+                        </span>
+                        <h3 class="text-[15px] font-semibold text-slate-900">Documents Required</h3>
+                    </div>
+                    <div class="p-5">
+                        <p class="text-sm text-slate-600 whitespace-pre-line leading-relaxed">@data.LoanType.DocumentsRequired</p>
+                    </div>
+                </div>
+
+            </div>
+
+            @* ── Right column ── *@
+            <div class="space-y-5">
+
+                @* Uploaded Documents *@
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white">
+                            <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
+                        </span>
+                        <h3 class="text-[15px] font-semibold text-slate-900">Uploaded Documents</h3>
+                    </div>
+                    <div class="p-4 space-y-3">
+                        @foreach (var doc in data.Documents ?? Enumerable.Empty<DocumentViewDto>())
+                        {
+                            <div class="rounded-xl ring-1 ring-slate-200 bg-white p-4 transition hover:ring-slate-300 hover:shadow-sm">
+                                <p class="text-sm font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[16px] text-slate-400">description</span>
+                                    @doc.DocumentType
+                                </p>
+
+                                @if (IsKycDocument(doc))
+                                {
+                                    <div class="flex items-center justify-between">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-600/20">
+                                            <span class="material-symbols-outlined text-[13px]">check_circle</span>
+                                            Approved
+                                        </span>
+
+                                        <button class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                                                @onclick="() => PreviewDocument(doc)">
+                                            <span class="material-symbols-outlined text-[14px]">visibility</span>
+                                            Preview
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="flex items-center justify-end gap-2">
+                                        <button class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200 transition"
+                                                @onclick="() => PreviewDocument(doc)">
+                                            <span class="material-symbols-outlined text-[14px]">visibility</span>
+                                            Preview
+                                        </button>
+
+                                        @if (GetEffectiveVerificationStatus(doc) == VerificationStatus.Approved)
+                                        {
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-600/20">
+                                                <span class="material-symbols-outlined text-[13px]">check_circle</span>
+                                                Approved
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <button class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ring-1
+                                                @(doc.VerificationStatus == VerificationStatus.Approved
+                                                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200 cursor-not-allowed"
+                                                    : "bg-indigo-600 text-white ring-indigo-500 hover:bg-indigo-500")"
+                                                disabled="@(doc.VerificationStatus == VerificationStatus.Approved)"
+                                                @onclick="() => VerifyDocumentAsync(doc)">
+                                                <span class="material-symbols-outlined text-[14px]">verified</span>
+                                                @(doc.VerificationStatus == VerificationStatus.Approved ? "Verified" : "Verify")
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @if (!IsAdminReadOnly && data?.Loan?.LoanStatus == LoanStatus.Applied)
+                {
+                    @* Manager Remarks *@
+                    <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[16px] text-slate-500">edit_note</span>
+                            <h3 class="text-[15px] font-semibold text-slate-900">Manager Remarks</h3>
+                        </div>
+                        <div class="p-5">
+                            <textarea class="w-full rounded-xl ring-1 ring-slate-200 border-0 p-3 text-sm text-slate-700 placeholder:text-slate-400
+                                             focus:ring-2 focus:ring-indigo-500 focus:outline-none transition"
+                                      rows="4"
+                                      @bind="managerRemarks"
+                                      placeholder="Enter remarks here...">
+                            </textarea>
+                        </div>
+                    </div>
+
+                    @if (IsEducationLoan)
+                    {
+                        <div class="rounded-2xl bg-indigo-50 ring-1 ring-indigo-200 shadow-sm p-5">
+                            <div class="flex items-center gap-2 mb-3">
+                                <span class="material-symbols-outlined text-[16px] text-indigo-600">event</span>
+                                <h3 class="text-sm font-semibold text-indigo-700">EMI Start Date (Education Loan)</h3>
+                            </div>
+
+                            <input type="date"
+                                class="w-full rounded-xl ring-1 ring-indigo-200 border-0 p-2.5 text-sm text-slate-700 bg-white
+                                       focus:ring-2 focus:ring-indigo-500 focus:outline-none transition"
+                                @bind="selectedEmiStartDate" />
+
+                            <p class="text-[11px] text-indigo-600/80 mt-2">
+                                EMI will start 6 months after this selected date.
+                            </p>
+                        </div>
+                    }
+
+                    @* Action Buttons *@
+                    <div class="flex gap-3">
+                        <button class="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white
+                                       shadow-sm ring-1 ring-emerald-500 hover:bg-emerald-500 transition"
+                                @onclick="() => OpenConfirmation(LoanAction.Approve)">
+                            <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                            Approve
+                        </button>
+                        <button class="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white
+                                       shadow-sm ring-1 ring-rose-500 hover:bg-rose-500 transition"
+                                @onclick="() => OpenConfirmation(LoanAction.Reject)">
+                            <span class="material-symbols-outlined text-[18px]">cancel</span>
+                            Reject
+                        </button>
+                    </div>
+                }
+
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+@* ── Confirmation Modal ── *@
+@if (isConfirmOpen)
+{
+    <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 max-w-md w-full mx-4 overflow-hidden">
+            <div class="px-6 pt-6 pb-4">
+                <div class="flex items-center gap-3 mb-3">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl @(pendingAction == LoanAction.Approve ? "bg-emerald-100 text-emerald-600" : "bg-rose-100 text-rose-600")">
+                        <span class="material-symbols-outlined">@(pendingAction == LoanAction.Approve ? "check_circle" : "cancel")</span>
+                    </span>
+                    <h3 class="text-lg font-semibold text-slate-900">@confirmTitle</h3>
+                </div>
+                <p class="text-sm text-slate-500 ml-[52px]">@confirmMessage</p>
+            </div>
+            <div class="flex justify-end gap-3 px-6 py-4 bg-slate-50 border-t border-slate-200">
+                <button class="inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 transition"
+                        @onclick="CloseConfirmation">
+                    Cancel
+                </button>
+                <button class="inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition @confirmPrimaryClass"
+                        @onclick="ConfirmActionAsync">
+                    Yes, Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── Result Modal ── *@
+@if (isResultOpen)
+{
+    <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 max-w-md w-full mx-4 overflow-hidden">
+            <div class="px-6 pt-6 pb-4">
+                <div class="flex items-center gap-3 mb-3">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-indigo-100 text-indigo-600">
+                        <span class="material-symbols-outlined">info</span>
+                    </span>
+                    <h3 class="text-lg font-semibold text-slate-900">@resultTitle</h3>
+                </div>
+                <p class="text-sm text-slate-500 ml-[52px]">@resultMessage</p>
+            </div>
+            <div class="flex justify-end px-6 py-4 bg-slate-50 border-t border-slate-200">
+                <button class="inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 transition"
+                        @onclick="CloseResult">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── Document Preview Modal ── *@
+@if (isPreviewOpen)
+{
+    <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 max-w-4xl w-full mx-4 overflow-hidden">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50/60">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-slate-500">description</span>
+                    <h3 class="text-[15px] font-semibold text-slate-900 truncate">@previewFileName</h3>
+                </div>
+                <button class="grid h-8 w-8 place-items-center rounded-xl text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
+                        @onclick="() => isPreviewOpen = false">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+            </div>
+            <div class="max-h-[72vh] overflow-auto p-4">
+                @if (previewFileExtension == ".pdf")
+                {
+                    <iframe class="w-full h-[65vh] rounded-xl"
+                            src="data:application/pdf;base64,@previewBase64">
+                    </iframe>
+                }
+                else
+                {
+                    <img src="data:image/@previewFileExtension?.Trim('.') ;base64,@previewBase64"
+                         class="max-w-full max-h-[65vh] mx-auto rounded-xl"
+                         alt="Document Preview" />
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid LoanId { get; set; }
+
+    private LoanManagerViewDto? data;
+    private bool isLoading = true;
+    private string? errorMessage;
+    private string managerRemarks = string.Empty;
+
+    private bool isPreviewOpen;
+    private string? previewBase64;
+    private string? previewFileExtension;
+    private string? previewFileName;
+
+    private bool isConfirmOpen;
+    private LoanAction? pendingAction;
+    private string confirmTitle = string.Empty;
+    private string confirmMessage = string.Empty;
+    private string confirmPrimaryClass = "bg-blue-600 hover:bg-blue-700";
+
+    private bool isResultOpen;
+    private string resultTitle = string.Empty;
+    private string resultMessage = string.Empty;
+
+    // will be set from auth state at initialization
+    private Guid managerId = Guid.Empty;
+    private bool IsAdminReadOnly =>
+        new Uri(Nav.Uri).AbsolutePath.StartsWith("/admin/dashboard/loan-review/", StringComparison.OrdinalIgnoreCase);
+    private DateTime? selectedEmiStartDate;
+    private bool IsEducationLoan =>
+    data?.LoanType?.LoanName == "Education Loan";
+
+    private enum LoanAction
+    {
+        Approve,
+        Reject
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await LoanService.GetLoanAsync(LoanId);
+
+            data = result;
+
+        isLoading = false;
+    }
+
+    private void GoBack() => Navigation.NavigateTo("/manager/loan-applications");
+
+    private string LoanStatusText =>
+        data?.Loan?.LoanStatus switch
+        {
+            LoanStatus.Applied => "Pending Approval",
+            LoanStatus.Approved => "Approved",
+            LoanStatus.Rejected => "Rejected",
+            _ => "Unknown"
+        };
+
+    private string LoanStatusBadge =>
+        data?.Loan?.LoanStatus switch
+        {
+            LoanStatus.Applied => "bg-amber-500/10 text-amber-800 ring-amber-600/20",
+            LoanStatus.Approved => "bg-emerald-500/10 text-emerald-800 ring-emerald-600/20",
+            LoanStatus.Rejected => "bg-rose-500/10 text-rose-800 ring-rose-600/20",
+            _ => "bg-slate-500/10 text-slate-700 ring-slate-500/20"
+        };
+
+    private string GetDocStatusBadge(VerificationStatus status) =>
+        status switch
+        {
+            VerificationStatus.PendingApproval => "bg-yellow-100 text-yellow-800",
+            VerificationStatus.Approved => "bg-green-100 text-green-700",
+            VerificationStatus.Rejected => "bg-red-100 text-red-700",
+            _ => "bg-gray-100 text-gray-600"
+        };
+
+    private void PreviewDocument(DocumentViewDto doc)
+    {
+        if (doc.FileBytes == null || doc.FileBytes.Length == 0)
+            return;
+
+        previewBase64 = Convert.ToBase64String(doc.FileBytes);
+        previewFileExtension = Path.GetExtension(doc.FileName)?.ToLower();
+        previewFileName = doc.FileName;
+
+        isPreviewOpen = true;
+    }
+
+
+
+    private VerificationStatus GetEffectiveVerificationStatus(DocumentViewDto doc)
+    {
+        return doc.DocumentType switch
+        {
+            DocType.AadhaarCard => VerificationStatus.Approved,
+            DocType.PanCard => VerificationStatus.Approved,
+            _ => doc.VerificationStatus
+        };
+    }
+    private bool IsKycDocument(DocumentViewDto doc) =>
+    doc.DocumentType == DocType.AadhaarCard ||
+    doc.DocumentType == DocType.PanCard;
+
+
+
+   private async Task VerifyDocumentAsync(DocumentViewDto doc)
+    {
+        try
+        {
+            var message = await LoanService.VerifyDocumentAsync(
+                doc.DocumentId,
+                managerId
+            );
+
+            doc.VerificationStatus = VerificationStatus.Approved;
+
+            Console.WriteLine(message);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Verification failed: {ex.Message}");
+            
+        }
+    }
+
+    private void OpenConfirmation(LoanAction action)
+    {
+        pendingAction = action;
+
+        if (action == LoanAction.Approve)
+        {
+            confirmTitle = "Approve loan?";
+            confirmMessage = "Are you sure you want to approve this loan?";
+            confirmPrimaryClass = "bg-green-600 hover:bg-green-700";
+        }
+        else
+        {
+            confirmTitle = "Reject loan?";
+            confirmMessage = "Are you sure you want to reject this loan?";
+            confirmPrimaryClass = "bg-red-600 hover:bg-red-700";
+        }
+
+        isConfirmOpen = true;
+    }
+
+    private void CloseConfirmation()
+    {
+        isConfirmOpen = false;
+        pendingAction = null;
+    }
+    protected override void OnInitialized()
+    {
+        // capture logged-in manager id for actions
+        if (!Guid.TryParse(AuthState.State.UserId, out managerId))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+        }
+    }
+    private async Task ConfirmActionAsync()
+    {
+        if (pendingAction == null)
+        {
+            return;
+        }
+
+        isConfirmOpen = false;
+
+        try
+        {
+            string responseMessage;
+
+            if (pendingAction == LoanAction.Approve)
+            {
+               if (IsEducationLoan)
+                    {
+                        if (!selectedEmiStartDate.HasValue)
+                        {
+                            resultTitle = "EMI Start Date Required";
+                            resultMessage = "Please select EMI start date for Education Loan.";
+                            isResultOpen = true;
+                            return;
+                        }
+
+                        responseMessage = await LoanService.ApproveLoanAsync(
+                            LoanId,
+                            selectedEmiStartDate.Value
+                        );
+                    }
+                    else
+                    {
+                        responseMessage = await LoanService.ApproveLoanAsync(LoanId, null);
+                    }
+
+                resultTitle = "Loan approved";
+            }
+            else
+            {
+                responseMessage = await LoanService.RejectLoanAsync(LoanId, managerRemarks);
+                resultTitle = "Loan rejected";
+            }
+
+            resultMessage = string.IsNullOrWhiteSpace(responseMessage)
+                ? "Operation completed successfully."
+                : responseMessage;
+            
+            data = await LoanService.GetLoanAsync(LoanId);
+        }
+        catch (Exception ex)
+        {
+            resultTitle = "Operation failed";
+            resultMessage = ex.Message;
+        }
+        finally
+        {
+            isResultOpen = true;
+            pendingAction = null;
+        }
+    }
+
+    private void CloseResult()
+    {
+        isResultOpen = false;
+        resultTitle = string.Empty;
+        resultMessage = string.Empty;
+    }
+}

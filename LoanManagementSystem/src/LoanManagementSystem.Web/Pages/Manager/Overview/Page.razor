@@ -1,0 +1,432 @@
+@page "/manager/overview"
+@page "/manager-dashboard"
+@page "/manager/dashboard"
+@layout ManagerLayout
+@using System.Text.Json
+@using System.Net.Http.Json
+@using LoanManagementSystem.Core.DTOs
+@inject HttpClient Http
+
+<div class="rounded-2xl bg-white ring-1 ring-slate-200 p-4 sm:p-6 shadow-sm">
+    <div class="space-y-5">
+
+        <section class="grid gap-4 md:grid-cols-3">
+            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-emerald-200">
+                <div class="pointer-events-none absolute inset-0">
+                    <div class="absolute -top-12 -right-12 h-44 w-44 rounded-full bg-emerald-500/15 blur-3xl"></div>
+                    <div class="absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl"></div>
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-300"></div>
+                </div>
+
+                <div class="relative p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-900/80">Total Active Customers</p>
+                            <p class="mt-0.5 text-[11px] text-slate-500">Active user base</p>
+                        </div>
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-500/25 transition group-hover:scale-105">
+                            <span class="material-symbols-outlined text-[19px]">group</span>
+                        </span>
+                    </div>
+
+                    <div class="mt-3 flex items-end justify-between gap-3">
+                        <h3 class="!text-[14px] font-semibold tracking-tight text-slate-900 leading-none">@totalCustomers</h3>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 ring-1 ring-emerald-600/20">
+                            <span class="material-symbols-outlined text-[15px]">trending_up</span>
+                            @loansApprovedRecentWeek loans this week
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-amber-200">
+                <div class="pointer-events-none absolute inset-0">
+                    <div class="absolute -top-12 -right-12 h-44 w-44 rounded-full bg-amber-500/15 blur-3xl"></div>
+                    <div class="absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-amber-500/10 blur-3xl"></div>
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-300"></div>
+                </div>
+
+                <div class="relative p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-950/80">Total Active Loans</p>
+                            <p class="mt-0.5 text-[11px] text-slate-500">Ongoing accounts</p>
+                        </div>
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500 text-white shadow-sm ring-1 ring-amber-500/25 transition group-hover:scale-105">
+                            <span class="material-symbols-outlined text-[19px]">account_balance</span>
+                        </span>
+                    </div>
+
+                    <div class="mt-3 flex items-end justify-between gap-3">
+                        <h3 class="!text-[14px] font-semibold tracking-tight text-slate-900 leading-none">@approvedLoans</h3>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-950 ring-1 ring-amber-500/25">
+                            <span class="material-symbols-outlined text-[15px]">schedule</span>
+                            @pendingLoans pending
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-sky-200">
+                <div class="pointer-events-none absolute inset-0">
+                    <div class="absolute -top-12 -right-12 h-44 w-44 rounded-full bg-sky-500/15 blur-3xl"></div>
+                    <div class="absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl"></div>
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-600 via-sky-500 to-sky-400"></div>
+                </div>
+
+                <div class="relative p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-sky-950/80">Total Disbursed Amount</p>
+                            <p class="mt-0.5 text-[11px] text-slate-500">Total payouts</p>
+                        </div>
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sky-600 text-white shadow-sm ring-1 ring-sky-500/25 transition group-hover:scale-105">
+                            <span class="material-symbols-outlined text-[19px]">payments</span>
+                        </span>
+                    </div>
+
+                    <div class="mt-3 flex items-end justify-between gap-3">
+                        <h3 class="!text-[14px] font-semibold tracking-tight text-slate-900 leading-none">₹ @totalDisbursedCr.ToString("0.00") Cr</h3>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-600/20">
+                            <span class="material-symbols-outlined text-[15px]">date_range</span>
+                            30d: ₹ @last30DaysDisbursedL.ToString("0.0")L
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid gap-4 lg:grid-cols-2">
+            @* pie chart *@
+            <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h4 class="text-[15px] font-semibold text-slate-900">Loan Pipeline</h4>
+                            <p class="text-slate-500 text-[12px]">Pending vs Approved vs Rejected</p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full
+                                     bg-gradient-to-r from-indigo-600/12 to-violet-600/12
+                                     px-3 py-1 text-[11px] font-semibold text-violet-700
+                                     ring-1 ring-violet-600/20">
+                            Status
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-5">
+                    <div class="flex flex-col items-center justify-center">
+                        @if (!string.IsNullOrWhiteSpace(pipelineOption))
+                        {
+                            <div class="w-full max-w-[520px]">
+                                <Chart Option="@pipelineOption" Width="100%" Height="280px" />
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="w-full h-[280px] rounded-xl bg-slate-50 ring-1 ring-slate-200 p-6 flex items-center justify-center text-center">
+                                <p class="text-slate-500 text-[12px]">Loading chart...</p>
+                            </div>
+                        }
+
+                        <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-[12px]">
+                            <div class="flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+                                <span class="text-slate-700">Pending</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                                <span class="text-slate-700">Approved</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+                                <span class="text-slate-700">Rejected</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* Quick alerts *@
+            <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h4 class="text-[15px] font-semibold text-slate-900">Quick Alerts</h4>
+                            <p class="text-slate-500 text-[12px]">Items that need attention</p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full
+                                     bg-gradient-to-r from-indigo-600/12 to-violet-600/12
+                                     px-3 py-1 text-[11px] font-semibold text-violet-700
+                                     ring-1 ring-violet-600/20">
+                            Action
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-5 space-y-3">
+                    <div class="flex gap-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4 transition hover:bg-slate-100">
+                        <span class="h-fit rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-500/20">Overdue</span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-900 text-[13px]">@totalOverDueEmiToday EMIs overdue today</p>
+                            <p class="text-slate-500 text-[12px]">Follow up to reduce risk</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4 transition hover:bg-slate-100">
+                        <span class="h-fit rounded-full
+                                     bg-gradient-to-r from-indigo-600/12 to-violet-600/12
+                                     px-3 py-1 text-[11px] font-semibold text-violet-700
+                                     ring-1 ring-violet-600/20">
+                            KYC
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-900 text-[13px]">@pendingKYC Customers not completed KYC</p>
+                            <p class="text-slate-500 text-[12px]">Review documents &amp; approve</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4 transition hover:bg-slate-100">
+                        <span class="h-fit rounded-full bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-500/20">Review</span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-900 text-[13px]">@pendingLoans loans awaiting approval</p>
+                            <p class="text-slate-500 text-[12px]">Prioritize high credit scores</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        @* bar chart *@
+        <section>
+            <div class="rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/60">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h4 class="text-[15px] font-semibold text-slate-900">Daily Disbursal Trend</h4>
+                            <p class="text-slate-500 text-[12px]">Last 7 days (₹)</p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full
+                                     bg-gradient-to-r from-indigo-600/12 to-violet-600/12
+                                     px-3 py-1 text-[11px] font-semibold text-violet-700
+                                     ring-1 ring-violet-600/20">
+                            Disbursal
+                        </span>
+                    </div>
+                </div>
+
+                <div class="p-5">
+                    <div class="flex items-center justify-center">
+                        @if (!string.IsNullOrWhiteSpace(dailyDisbursalOption))
+                        {
+                            <div class="w-full">
+                                <Chart Option="@dailyDisbursalOption" Width="100%" Height="300px" />
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="w-full h-[300px] rounded-xl bg-slate-50 ring-1 ring-slate-200 p-6 flex items-center justify-center text-center">
+                                <p class="text-slate-500 text-[12px]">Loading chart...</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+@code
+{
+    public class ApiResponse<T>
+    {
+        public T? Data { get; set; }
+        public string? Message { get; set; }
+    }
+
+    private string? pipelineOption;
+    private string? dailyDisbursalOption;
+
+    private bool isLoadingOverview = true;
+    private string? overviewError;
+
+    private int totalCustomers = 0;
+    private int activeLoans = 0;
+    private decimal totalDisbursedCr = 0m;
+    private int loansApprovedRecentWeek = 0;
+    private int pendingLoans = 0;
+    private int approvedLoans = 0;
+    private int rejectedLoans = 0;
+    private int pendingKYC = 0;
+    private int totalOverDueEmiToday = 0;
+    private decimal last30DaysDisbursedL = 0m;
+    private string[] dailyLabels = Array.Empty<string>();
+    private decimal[] dailyAmounts = Array.Empty<decimal>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardOverviewAsync();
+
+        BuildPipelineChart();
+        BuildDailyDisbursalChart();
+    }
+
+    private async Task LoadDashboardOverviewAsync()
+    {
+        isLoadingOverview = true;
+        overviewError = null;
+
+        try
+        {
+            var result = await Http.GetFromJsonAsync<ApiResponse<DashboardStatsDto>>(
+                "api/manager/dashboard-overview");
+
+            var dto = result?.Data;
+
+            if (dto is null)
+            {
+                overviewError = "Dashboard data not received.";
+                return;
+            }
+
+            totalCustomers = dto.TotalCustomers;
+            totalDisbursedCr = dto.TotalDisbursedAmount / 10000000m;
+
+            pendingLoans = dto.PendingLoan;
+            approvedLoans = dto.ApprovedLoan;
+            rejectedLoans = dto.RejectedLoan;
+            totalOverDueEmiToday = dto.TotalOverDueEmiToday;
+            loansApprovedRecentWeek = dto.LoansApprovedRecentWeek;
+            pendingKYC = dto.PendingKyc;
+
+            if (dto.Last7DaysDisbursement is not null && dto.Last7DaysDisbursement.Count > 0)
+            {
+                dailyLabels = dto.Last7DaysDisbursement
+                    .OrderBy(x => x.Date)
+                    .Select(x => x.Date.ToString("dd MMM"))
+                    .ToArray();
+
+                dailyAmounts = dto.Last7DaysDisbursement
+                    .OrderBy(x => x.Date)
+                    .Select(x => x.Amount)
+                    .ToArray();
+
+                var sum7 = dto.Last7DaysDisbursement.Sum(x => x.Amount);
+                last30DaysDisbursedL = sum7 / 100000m;
+            }
+            else
+            {
+                dailyLabels = Array.Empty<string>();
+                dailyAmounts = Array.Empty<decimal>();
+                last30DaysDisbursedL = 0m;
+            }
+
+        }
+        catch (HttpRequestException ex)
+        {
+            overviewError = $"Unable to reach server: {ex.Message}";
+        }
+        catch (NotSupportedException ex)
+        {
+            overviewError = $"Invalid response format: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            overviewError = $"Something went wrong: {ex.Message}";
+        }
+        finally
+        {
+            isLoadingOverview = false;
+        }
+    }
+
+    private void BuildPipelineChart()
+    {
+        var pipelineObj = new Dictionary<string, object?>
+        {
+            ["color"] = new[] { "#F59E0B", "#10B981", "#EF4444" },
+            ["tooltip"] = new Dictionary<string, object?> { ["trigger"] = "item" },
+            ["legend"] = new Dictionary<string, object?> { ["show"] = false },
+            ["series"] = new List<object?>
+            {
+                new Dictionary<string, object?>
+                {
+                    ["name"] = "Loan Status",
+                    ["type"] = "pie",
+                    ["radius"] = new[] { "55%", "78%" },
+                    ["center"] = new[] { "50%", "45%" },
+                    ["label"] = new Dictionary<string, object?> { ["show"] = false },
+                    ["labelLine"] = new Dictionary<string, object?> { ["show"] = false },
+                    ["emphasis"] = new Dictionary<string, object?> { ["scale"] = true, ["scaleSize"] = 8 },
+                    ["data"] = new List<object?>
+                    {
+                        new Dictionary<string, object?> { ["value"] = pendingLoans,  ["name"] = "Pending" },
+                        new Dictionary<string, object?> { ["value"] = approvedLoans, ["name"] = "Approved" },
+                        new Dictionary<string, object?> { ["value"] = rejectedLoans, ["name"] = "Rejected" }
+                    }
+                }
+            }
+        };
+
+        pipelineOption = JsonSerializer.Serialize(pipelineObj);
+    }
+
+    private void BuildDailyDisbursalChart()
+    {
+        var dailyObj = new Dictionary<string, object?>
+        {
+            ["tooltip"] = new Dictionary<string, object?> { ["trigger"] = "axis" },
+            ["grid"] = new Dictionary<string, object?>
+            {
+                ["left"] = "5%",
+                ["right"] = "5%",
+                ["top"] = "12%",
+                ["bottom"] = "10%",
+                ["containLabel"] = true
+            },
+            ["xAxis"] = new Dictionary<string, object?>
+            {
+                ["type"] = "category",
+                ["data"] = dailyLabels,
+                ["axisTick"] = new Dictionary<string, object?> { ["show"] = false },
+                ["axisLine"] = new Dictionary<string, object?>
+                {
+                    ["lineStyle"] = new Dictionary<string, object?> { ["color"] = "#CBD5E1" }
+                },
+                ["axisLabel"] = new Dictionary<string, object?> { ["color"] = "#334155" }
+            },
+            ["yAxis"] = new Dictionary<string, object?>
+            {
+                ["type"] = "value",
+                ["axisLine"] = new Dictionary<string, object?> { ["show"] = false },
+                ["splitLine"] = new Dictionary<string, object?>
+                {
+                    ["lineStyle"] = new Dictionary<string, object?> { ["color"] = "#E2E8F0" }
+                },
+                ["axisLabel"] = new Dictionary<string, object?>
+                {
+                    ["color"] = "#334155",
+                    ["formatter"] = "₹{value}"
+                }
+            },
+            ["series"] = new List<object?>
+            {
+                new Dictionary<string, object?>
+                {
+                    ["name"] = "Disbursed",
+                    ["type"] = "bar",
+                    ["data"] = dailyAmounts,
+                    ["barWidth"] = "45%",
+                    ["itemStyle"] = new Dictionary<string, object?>
+                    {
+                        ["color"] = "#7C3AED", // violet-600
+                        ["borderRadius"] = new[] { 8, 8, 0, 0 }
+                    }
+                }
+            }
+        };
+
+        dailyDisbursalOption = JsonSerializer.Serialize(dailyObj);
+    }
+}

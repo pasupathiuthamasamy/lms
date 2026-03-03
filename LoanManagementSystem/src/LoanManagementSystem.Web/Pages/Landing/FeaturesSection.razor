@@ -1,0 +1,135 @@
+<section id="features"
+         class="relative py-14 md:py-16 bg-gradient-to-r 
+                from-[#e8ecff] via-[#ffffff] to-[#f3e9ff] text-indigo-950 overflow-hidden">
+
+    <!-- Background Glow -->
+    <div class="absolute -top-40 right-0 w-[500px] h-[500px]
+                bg-violet-300/30 blur-3xl rounded-full"></div>
+
+    <div class="max-w-7xl mx-auto px-6 relative">
+
+        <!-- Heading -->
+        <div class="text-center mb-10 reveal">
+            <h2 class="text-4xl lg:text-5xl font-bold">
+                Powerful LMS Capabilities
+            </h2>
+            <p class="mt-4 text-indigo-700 max-w-2xl mx-auto">
+                Everything you need to manage the complete loan lifecycle —
+                automated, secure, and scalable.
+            </p>
+        </div>
+
+        <!-- Features Grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+
+            @foreach (var feature in Features.Select((value, index) => new { value, index }))
+{
+    <div class="group card-premium reveal @GetDelayClass(feature.index) bg-gradient-to-r from-indigo-50/85 via-white to-violet-50/85 backdrop-blur-xl
+                border border-indigo-100 rounded-2xl border-l-4 border-l-indigo-600
+                p-8 transition duration-500
+                hover:-translate-y-3 hover:scale-[1.03] hover:shadow-2xl hover:shadow-indigo-300/35">
+
+        <!-- Colored Icon Container -->
+        <div class="w-14 h-14 flex items-center justify-center rounded-xl 
+                    @GetIconBackground(feature.index)
+                    mb-6 transition duration-500
+                    group-hover:scale-110 shadow-lg">
+
+            <span class="material-symbols-outlined text-3xl text-white">
+                @feature.value.Icon
+            </span>
+        </div>
+
+        <h3 class="text-xl font-semibold mb-4 text-indigo-950">
+            @feature.value.Title
+        </h3>
+
+        <p class="text-indigo-700 leading-relaxed">
+            @feature.value.Description
+        </p>
+    </div>
+}
+
+                
+
+        </div>
+
+    </div>
+</section>
+
+@code {
+    private List<FeatureModel> Features = new()
+    {
+        new FeatureModel
+        {
+            Icon = "autorenew",
+            Title = "Automated Loan Processing",
+            Description = "Rule-based approval engine with dynamic validation and workflow orchestration."
+        },
+        new FeatureModel
+        {
+            Icon = "insights",
+            Title = "Live Dashboard Analytics",
+            Description = "Real-time metrics on approvals, disbursements, risk ratios, and repayment health."
+        },
+        new FeatureModel
+        {
+            Icon = "verified_user",
+            Title = "Secure Role Management",
+            Description = "Strict role-based access control with manager and admin isolation."
+        },
+        new FeatureModel
+        {
+            Icon = "badge",
+            Title = "Integrated KYC Verification",
+            Description = "Aadhaar & PAN validation embedded directly into loan approval flow."
+        },
+        new FeatureModel
+        {
+            Icon = "payments",
+            Title = "Smart Repayment Tracking",
+            Description = "Automated EMI schedules with tenure recalculation and balance monitoring."
+        },
+
+        // 🔥 Innovative Additions
+       
+        new FeatureModel
+        {
+            Icon = "notifications_active",
+            Title = "Smart Notifications",
+            Description = "Automated alerts for approval changes, EMI due dates, and document status."
+        }
+       
+    };
+private string GetIconBackground(int index) => index switch
+{
+    0 => "bg-gradient-to-br from-indigo-500 to-violet-600",
+    1 => "bg-gradient-to-br from-violet-500 to-indigo-600",
+    2 => "bg-gradient-to-br from-indigo-600 to-violet-600",
+    3 => "bg-gradient-to-br from-violet-600 to-indigo-700",
+    4 => "bg-gradient-to-br from-indigo-500 to-violet-600",
+    5 => "bg-gradient-to-br from-violet-500 to-indigo-600",
+    6 => "bg-gradient-to-br from-indigo-600 to-violet-700",
+    7 => "bg-gradient-to-br from-violet-600 to-indigo-700",
+    8 => "bg-gradient-to-br from-indigo-500 to-violet-700",
+    _ => "bg-gradient-to-br from-indigo-500 to-violet-600"
+};
+
+private string GetDelayClass(int index) => index switch
+{
+    0 => "delay-100",
+    1 => "delay-200",
+    2 => "delay-300",
+    3 => "delay-100",
+    4 => "delay-200",
+    _ => "delay-300"
+};
+
+    public class FeatureModel
+    {
+        public string Icon { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+    }
+
+}

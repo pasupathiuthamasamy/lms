@@ -1,0 +1,836 @@
+﻿@page "/emi/{LoanId:guid}"
+@using LoanManagementSystem.Core.DTOs.Payment
+@using LoanManagementSystem.Core.DTOs.PaymentGateway
+@using LoanManagementSystem.Core.Responses;
+@using LoanManagementSystem.Web.Pages.Customer;
+@using LoanManagementSystem.Core.DTOs.Manager;
+@using LoanManagementSystem.Core.Enums;
+@using LoanManagementSystem.Web.Services.Payment
+@using LoanManagementSystem.Web.Options
+@inject ManagerService managerservice;
+@using LoanManagementSystem.Web.Auth.Services
+@inject NavigationManager Nav
+@inject HttpClient Http
+@inject DashboardService DashboardService
+@inject AuthStateService AuthState
+
+@inject PaymentService PaymentService
+@inject PaymentGatewayService PaymentGatewayService
+@implements IDisposable
+    <NavMenu/>
+    <div class="min-h-screen bg-gradient-to-br from-slate-100 via-white to-slate-200">
+        <div class="max-w-6xl mx-auto px-6 py-12 space-y-10">
+
+
+        <div class="relative overflow-hidden rounded-3xl 
+                bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 
+                p-8 shadow-2xl text-white">
+
+        
+        <div class="absolute -top-10 -right-10 w-40 h-40 bg-white/20 
+                    rounded-full blur-3xl opacity-40"></div>
+
+        <div class="flex justify-between items-center relative z-10">
+
+            <div>
+                <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight 
+                        bg-clip-text text-transparent 
+                        bg-gradient-to-r from-white to-indigo-200">
+                    EMI Schedule
+                </h1>
+
+                <p class="text-indigo-100 mt-2 text-sm md:text-base">
+                    Track your monthly repayments and manage your loan efficiently.
+                </p>
+
+                <div class="mt-4 inline-flex items-center 
+                            bg-white/20 backdrop-blur-md 
+                            px-4 py-2 rounded-xl text-sm font-medium">
+
+                    <span class="opacity-80 mr-2">Loan ID:</span>
+
+                    <span class="font-mono text-white tracking-wide">
+                        @LoanId
+                    </span>
+                </div>
+
+                @if (CanDownloadNoc)
+                    {
+                        <div class="flex justify-end mt-4">
+                            <button @onclick="DownloadNocPdf"
+                                    class="flex items-center gap-2 
+                                        bg-emerald-600 text-white 
+                                        px-4 py-2 rounded-xl 
+                                        shadow-lg hover:bg-emerald-700 transition">
+                                Download NOC
+                            </button>
+                        </div>
+                    }
+
+
+            </div>
+
+        </div>
+    </div>
+
+
+       
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+
+          
+            <div class="relative bg-white/80 backdrop-blur-xl border border-indigo-100 
+                        rounded-3xl p-6 shadow-lg hover:shadow-2xl 
+                        transition duration-300 hover:-translate-y-1">
+
+                <div class="absolute top-4 right-4 bg-indigo-100 text-indigo-600 
+                            w-10 h-10 flex items-center justify-center rounded-xl">
+                    📊
+                </div>
+
+                <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">
+                    Total EMIs
+                </p>
+
+                <p class="text-4xl font-extrabold text-indigo-600 mt-3">
+                    @EmiList.Count
+                </p>
+
+                <div class="mt-4 h-1 w-full bg-indigo-100 rounded-full">
+                    <div class="h-1 bg-indigo-600 rounded-full w-full"></div>
+                </div>
+            </div>
+
+            <div class="relative bg-white/80 backdrop-blur-xl border border-green-100 
+                        rounded-3xl p-6 shadow-lg hover:shadow-2xl 
+                        transition duration-300 hover:-translate-y-1">
+
+                <div class="absolute top-4 right-4 bg-green-100 text-green-600 
+                            w-10 h-10 flex items-center justify-center rounded-xl">
+                   ✔
+                </div>
+
+                <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">
+                    Paid
+                </p>
+
+                <p class="text-4xl font-extrabold text-green-600 mt-3">
+                    @EmiList.Count(x => x.IsPaid)
+                </p>
+
+                <div class="mt-4 h-1 w-full bg-green-100 rounded-full">
+                    <div class="h-1 bg-green-600 rounded-full"
+                        style="width:@(EmiList.Count == 0 ? 0 : (EmiList.Count(x => x.IsPaid) * 100 / EmiList.Count))%">
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative bg-white/80 backdrop-blur-xl border border-red-100 
+                        rounded-3xl p-6 shadow-lg hover:shadow-2xl 
+                        transition duration-300 hover:-translate-y-1">
+
+                <div class="absolute top-4 right-4 bg-red-100 text-red-600 
+                            w-10 h-10 flex items-center justify-center rounded-xl">
+                    ⏳
+                </div>
+
+                <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">
+                    Pending
+                </p>
+
+                <p class="text-4xl font-extrabold text-red-500 mt-3">
+                    @EmiList.Count(x => !x.IsPaid)
+                </p>
+
+                <div class="mt-4 h-1 w-full bg-red-100 rounded-full">
+                    <div class="h-1 bg-red-500 rounded-full"
+                        style="width:@(EmiList.Count == 0 ? 0 : (EmiList.Count(x => !x.IsPaid) * 100 / EmiList.Count))%">
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative bg-white/80 backdrop-blur-xl border border-slate-200 
+                        rounded-3xl p-6 shadow-lg hover:shadow-2xl 
+                        transition duration-300 hover:-translate-y-1">
+
+                <div class="absolute top-4 right-4 bg-slate-100 text-slate-600 
+                            w-10 h-10 flex items-center justify-center rounded-xl">
+                    📅
+                </div>
+
+                <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">
+                    Last Paid
+                </p>
+
+                <p class="text-xl font-bold text-slate-800 mt-4">
+                    @(EmiList.LastOrDefault(x => x.IsPaid)?.PaidDate.HasValue == true
+                        ? EmiList.Last(x => x.IsPaid).PaidDate.Value.ToString("dd MMM yyyy")
+                        : "--")
+                </p>
+
+                <p class="text-xs text-slate-400 mt-2">
+                    Most recent completed EMI
+                </p>
+            </div>
+
+        </div>
+
+       
+      <div class="mt-14">
+
+    
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-slate-800">
+            Repayment Installments
+        </h2>
+
+        <span class="text-sm text-slate-400">
+            @EmiList.Count installments
+        </span>
+    </div>
+
+    <div class="bg-gradient-to-br from-white to-slate-50 
+                p-8 rounded-3xl shadow-inner border border-slate-200">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+
+
+            @foreach (var emi in PaginatedEmis)
+            {
+                <div class="relative bg-white rounded-3xl p-6 
+            border border-slate-200
+            shadow-md hover:shadow-2xl
+            transition duration-300
+            hover:-translate-y-1
+            hover:border-indigo-300
+            @(emi.IsPaid ? "opacity-70" : "")">
+
+   
+        <div class="absolute top-0 left-0 w-full h-1 
+                    rounded-t-3xl
+                    @(emi.IsPaid ? "bg-green-400" : "bg-indigo-500")">
+        </div>
+
+        <div class="flex justify-between items-start mb-4">
+
+    <div>
+        <p class="text-xs uppercase tracking-wide text-slate-400">
+            Installment
+        </p>
+
+        <p class="text-2xl font-bold text-slate-800">
+            EMI #@emi.EmiNumber
+        </p>
+    </div>
+
+            <div class="flex flex-col items-end gap-2">
+
+                @if (emi.IsPaid)
+                {
+                    <span class="bg-green-100 text-green-700 
+                                px-3 py-1 rounded-full 
+                                text-xs font-semibold shadow-sm">
+                        ✔ Paid
+                    </span>
+                }
+                else if (!emi.IsPaid && emi.EmiNumber == EmiList
+                            .Where(x => !x.IsPaid)
+                            .OrderBy(x => x.EmiNumber)
+                            .FirstOrDefault()?.EmiNumber)
+                {
+                    <span class="bg-indigo-100 text-indigo-700 
+                                px-3 py-1 rounded-full 
+                                text-xs font-semibold shadow-sm">
+                       ⏳ Next Due
+                    </span>
+                }
+
+            
+                @if (!emi.IsPaid &&
+                    DateTime.UtcNow.Date < emi.DueDate.Date &&
+                    !EmiList.Any(x => x.EmiNumber < emi.EmiNumber && !x.IsPaid))
+                {
+                    <span class="bg-emerald-100 text-emerald-700 
+                                px-3 py-1 rounded-full 
+                                text-xs font-semibold 
+                                shadow-sm border border-emerald-200 
+                                animate-pulse">
+                        🚀 Advance Payment Available
+                    </span>
+                }
+
+            </div>
+        </div>
+
+
+        <div class="space-y-3 text-sm text-slate-600">
+
+            <div class="flex justify-between">
+                <span>Due Date</span>
+                <span class="font-medium text-slate-800">
+                    @emi.DueDate.ToString("dd MMM yyyy")
+                </span>
+            </div>
+
+            <div class="space-y-1 text-sm">
+
+                <div class="flex justify-between">
+                    <span>EMI Amount</span>
+                    <span class="font-medium">
+                        ₹@emi.EmiAmount.ToString("N2")
+                    </span>
+                </div>
+
+                @if (emi.HasOverdue)
+                {
+                    <div class="flex justify-between text-red-500">
+                        <span>Penalty (20%)</span>
+                        <span>₹@emi.PenaltyAmount?.ToString("N2")</span>
+                    </div>
+
+                    <div class="flex justify-between text-red-500">
+                        <span>
+                          Penalty Interest (@emi.OverdueDays days @@ 36% p.a.)
+
+                        </span>
+                        <span>
+                            ₹@emi.PenalInterestAmount?.ToString("N2")
+                        </span>
+                    </div>
+
+                    <div class="border-t pt-2 mt-2 flex justify-between font-bold text-red-600">
+                        <span>Total Payable</span>
+                        <span>₹@((emi.EmiAmount + (emi.TotalFineAmount ?? 0)).ToString("N2"))
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <div class="flex justify-between font-bold text-indigo-600">
+                        <span>Total Payable</span>
+                        <span>₹@emi.EmiAmount.ToString("N2")</span>
+                    </div>
+                }
+
+            </div>
+
+        </div>
+
+        <div class="mt-6">
+            @if (!emi.IsPaid && CanPayEmi(emi) || true)
+            {
+                <button @onclick="() => OpenPaymentModal(emi)"
+                        class="w-full py-2.5 rounded-xl
+                            bg-indigo-600 text-white
+                            hover:bg-indigo-700
+                            shadow-lg hover:shadow-xl
+                            transition duration-300">
+                    Pay Now
+                </button>
+            }
+        </div>
+    </div>
+
+
+    }
+        
+        </div>
+         </div>
+         </div>
+       
+        @if (TotalPages > 1)
+        {
+            <div class="flex justify-center items-center space-x-2 mt-6">
+
+                
+                <button @onclick="PrevPage"
+                        disabled="@(CurrentPage == 1)"
+                        class="px-4 py-2 rounded-lg border bg-white shadow-sm 
+                               disabled:opacity-40">
+                    Prev
+                </button>
+
+                @for (int i = 1; i <= TotalPages; i++)
+                {
+                    <button @onclick="() => GoToPage(i)"
+                            class="px-4 py-2 rounded-lg border
+                                   @(CurrentPage == i
+                                     ? "bg-indigo-600 text-white"
+                                     : "bg-white hover:bg-slate-100")">
+                        @i
+                    </button>
+                }
+
+              
+                <button @onclick="NextPage"
+                        disabled="@(CurrentPage == TotalPages)"
+                        class="px-4 py-2 rounded-lg border bg-white shadow-sm 
+                               disabled:opacity-40">
+                    Next
+                </button>
+            </div>
+        }
+
+    </div>
+</div>
+@if (ShowPaymentModal && SelectedEmi != null)
+{
+    <div class="fixed inset-0 flex items-center justify-center z-50
+                bg-slate-900/30 backdrop-blur-sm transition-all duration-300">
+
+        <div class="bg-white/80 backdrop-blur-xl border border-white/40
+                    rounded-3xl shadow-2xl w-[420px] p-8
+                    animate-[fadeIn_0.3s_ease-out]">
+
+          
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">
+                    Secure EMI Payment
+                </h2>
+
+                <button @onclick="ClosePaymentModal"
+                        class="text-slate-400 hover:text-slate-700 text-lg">
+                    x
+                </button>
+            </div>
+
+            
+            <div class="bg-gradient-to-r from-indigo-500 to-indigo-600 
+                        text-white rounded-2xl p-5 mb-6 shadow-lg">
+
+                <p class="text-sm opacity-80">EMI Number</p>
+                <p class="text-xl font-semibold mb-2">
+                    #@SelectedEmi.EmiNumber
+                </p>
+
+                <p class="text-sm opacity-80">Amount</p>
+               @if (SelectedEmi.HasOverdue)
+                {
+                    <div class="space-y-1 text-white">
+
+                        <p>EMI: ₹@SelectedEmi.EmiAmount.ToString("N2")</p>
+                        <p>Penalty: ₹@SelectedEmi.PenaltyAmount?.ToString("N2")</p>
+                        <p>Penal Interest: ₹@SelectedEmi.PenalInterestAmount?.ToString("N2")</p>
+
+                        <p class="text-3xl font-bold">
+                            ₹@((SelectedEmi.EmiAmount + (SelectedEmi.TotalFineAmount ?? 0)).ToString("N2"))
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-3xl font-bold">
+                        ₹@SelectedEmi.EmiAmount.ToString("N2")
+                    </p>
+                }
+
+            </div>
+
+            <div class="space-y-2 text-sm text-slate-600 mb-6">
+                <p>
+                    Due Date:
+                    <span class="font-semibold text-slate-800">
+                        @SelectedEmi.DueDate.ToString("dd-MM-yyyy")
+                    </span>
+                </p>
+
+                @{
+                    var delay = CalculateDelayDays(SelectedEmi);
+                }
+
+                @if (delay > 0)
+                {
+                    <p class="text-red-500 font-medium">
+                        Delayed by @delay days
+                    </p>
+                }
+                else
+                {
+                    <p class="text-green-600 font-medium">
+                        On-time payment
+                    </p>
+                }
+            </div>
+
+@if (IsProcessing)
+{
+    <div class="text-center py-6">
+        <div class="w-12 h-12 border-4 border-indigo-500
+                    border-t-transparent rounded-full
+                    animate-spin mx-auto"></div>
+
+        <p class="mt-4 text-slate-500 text-sm">
+            Processing secure payment...
+        </p>
+    </div>
+}
+else if (PaymentMessage != null)
+{
+    <div class="flex flex-col items-center justify-center py-8 space-y-6">
+
+        @if (IsSuccess)
+        {
+           
+            <div class="relative w-20 h-20">
+
+                <div class="absolute inset-0 rounded-full 
+                            bg-green-100 animate-ping opacity-40">
+                </div>
+
+                <div class="relative flex items-center justify-center
+                            w-20 h-20 rounded-full 
+                            bg-green-500 text-white text-3xl
+                            shadow-lg animate-[pop_0.4s_ease-out]">
+                   ✔
+                </div>
+            </div>
+
+            <p class="text-lg font-semibold text-green-600 text-center">
+                Payment Successful
+            </p>
+
+            <p class="text-sm text-slate-500 text-center">
+                EMI #@SelectedEmi.EmiNumber has been processed successfully.
+            </p>
+        }
+        else
+        {
+           
+            <div class="relative w-20 h-20">
+
+                <div class="absolute inset-0 rounded-full 
+                            bg-red-100 animate-ping opacity-40">
+                </div>
+
+                <div class="relative flex items-center justify-center
+                            w-20 h-20 rounded-full 
+                            bg-red-500 text-white text-3xl
+                            shadow-lg animate-[pop_0.4s_ease-out]">
+                   ✖
+                </div>
+            </div>
+
+            <p class="text-lg font-semibold text-red-500 text-center">
+                Payment Failed
+            </p>
+
+            <p class="text-sm text-slate-500 text-center">
+                @PaymentMessage
+            </p>
+        }
+
+    </div>
+}
+
+else
+{
+    <div class="flex gap-4">
+        <button @onclick="ClosePaymentModal"
+                class="w-1/2 py-3 rounded-xl
+                       border border-slate-300
+                       text-slate-700
+                       hover:bg-slate-100 transition">
+            Cancel
+        </button>
+
+        <button @onclick="ConfirmPayment"
+                class="w-1/2 py-3 rounded-xl
+                       bg-indigo-600 text-white
+                       hover:bg-indigo-700
+                       shadow-lg transition">
+            Pay Securely
+        </button>
+    </div>
+}
+
+
+        </div>
+    </div>
+}
+@code {
+
+    [Parameter]
+    public Guid LoanId { get; set; }
+
+    private List<EmiWithFineResponseDto> EmiList = new();
+
+    private int CurrentPage = 1;
+    private int PageSize = 6;
+    private bool ShowPaymentModal = false;
+    private EmiWithFineResponseDto? SelectedEmi;
+    private bool IsProcessing = false;
+    private string? PaymentMessage;
+    private bool IsSuccess = false;
+    private bool CanDownloadNoc;
+    [Inject] IJSRuntime JS { get; set; } = default!;
+
+    private async Task DownloadNocPdf()
+    {
+        var baseUrl = Http.BaseAddress?.ToString().TrimEnd('/');
+        var url = $"{baseUrl}/api/manager/loans/{LoanId}/noc";
+
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+
+
+
+
+
+    private int TotalPages =>
+        EmiList.Count == 0
+            ? 1
+            : (int)Math.Ceiling(EmiList.Count / (double)PageSize);
+
+    private IEnumerable<EmiWithFineResponseDto> PaginatedEmis =>
+        EmiList
+            .OrderBy(x => x.IsPaid)     
+            .ThenBy(x => x.EmiNumber)   
+            .Skip((CurrentPage - 1) * PageSize)
+            .Take(PageSize);
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmiSchedule();
+        await LoadNocAvailabilityAsync();
+    }
+
+    private async Task LoadNocAvailabilityAsync()
+    {
+        CanDownloadNoc = false;
+
+        if (!Guid.TryParse(AuthState.State.UserId, out var userId))
+            return;
+
+        var loans = await DashboardService.GetUserLoanStatusesAsync(userId);
+        var currentLoan = loans.FirstOrDefault(x => x.LoanId == LoanId);
+
+        if (currentLoan is null)
+            return;
+
+        CanDownloadNoc = string.Equals(currentLoan.Status, "Closed", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task LoadEmiSchedule()
+    {
+        EmiList = await PaymentService.GetEmiScheduleWithFineAsync(LoanId);
+
+        
+        CurrentPage = 1;
+
+        StateHasChanged();
+    }
+
+    private void GoToPage(int page)
+    {
+        if (page < 1) page = 1;
+        if (page > TotalPages) page = TotalPages;
+
+        CurrentPage = page;
+    }
+
+    private void NextPage()
+    {
+        if (CurrentPage < TotalPages)
+        {
+            CurrentPage++;
+        }
+    }
+
+    private void PrevPage()
+    {
+        if (CurrentPage > 1)
+        {
+            CurrentPage--;
+        }
+    }
+
+    private void GoBack()
+    {
+        Nav.NavigateTo("/My-Loans");
+    }
+
+
+    private bool CanPayEmi(EmiWithFineResponseDto emi)
+    {
+    
+        if (emi.IsPaid)
+            return false;
+
+        
+        if (EmiList.Any(x => x.EmiNumber < emi.EmiNumber && !x.IsPaid))
+            return false;
+
+        return true;
+    }
+
+
+    private void OpenPaymentModal(EmiWithFineResponseDto emi)
+    {
+        SelectedEmi = emi;
+        PaymentMessage = null;
+        IsSuccess = false;
+        IsProcessing = false;
+
+        ShowPaymentModal = true;
+    }
+    private int CalculateDelayDays(EmiWithFineResponseDto emi)
+    {
+        var today = DateTime.UtcNow.Date;
+
+        if (today <= emi.DueDate.Date)
+            return 0;
+
+        return (today - emi.DueDate.Date).Days;
+    }
+    private DotNetObjectReference<Page>? _dotNetRef;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+        }
+    }
+
+    private async Task ConfirmPayment()
+    {
+        if (SelectedEmi == null)
+            return;
+
+        IsProcessing = true;
+        PaymentMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var orderResponse = await PaymentGatewayService.CreateOrderAsync(SelectedEmi.ScheduledId);
+
+            if (orderResponse == null || string.IsNullOrEmpty(orderResponse.OrderId))
+            {
+                IsProcessing = false;
+                IsSuccess = false;
+                PaymentMessage = "Failed to create payment order. Please try again.";
+                StateHasChanged();
+                await Task.Delay(3000);
+                ClosePaymentModal();
+                return;
+            }
+
+            var options = new RazorpayOptions
+            {
+                Key = orderResponse.Key,
+                Amount = orderResponse.Amount,
+                Currency = orderResponse.Currency,
+                Name = "Loan Management System",
+                Description = $"EMI #{SelectedEmi.EmiNumber} Payment",
+                OrderId = orderResponse.OrderId,
+                Image = "",
+                PrefillName = "",
+                PrefillEmail = "",
+                PrefillContact = "",
+                ThemeColor = "#4F46E5"
+            };
+
+            IsProcessing = false;
+            StateHasChanged();
+
+            await JS.InvokeVoidAsync("razorpayFunctions.openCheckout", options, _dotNetRef);
+        }
+        catch (Exception ex)
+        {
+            IsProcessing = false;
+            IsSuccess = false;
+            PaymentMessage = "An error occurred while initiating payment. Please try again.";
+            StateHasChanged();
+            await Task.Delay(3000);
+            ClosePaymentModal();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnPaymentSuccess(PaymentVerifyRequestDto paymentResponse)
+    {
+        IsProcessing = true;
+        PaymentMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var isVerified = await PaymentGatewayService.VerifyPaymentAsync(paymentResponse);
+
+            if (!isVerified)
+            {
+                IsProcessing = false;
+                IsSuccess = false;
+                PaymentMessage = "Payment verification failed. Please contact support.";
+                StateHasChanged();
+                await Task.Delay(3000);
+                ClosePaymentModal();
+                return;
+            }
+
+            var response = await PaymentService.PayEmiAsync(new PayEmiRequestDto
+            {
+                LoanId = SelectedEmi!.LoanId,
+                ScheduleId = SelectedEmi.ScheduledId,
+            });
+
+            IsProcessing = false;
+
+            if (response.Success)
+            {
+                IsSuccess = true;
+                PaymentMessage = response.Data;
+                await LoadEmiSchedule();
+                StateHasChanged();
+                await Task.Delay(1800);
+                ClosePaymentModal();
+            }
+            else
+            {
+                IsSuccess = false;
+                PaymentMessage = response.Error?.Message ?? "Payment recorded but EMI update failed. Contact support.";
+                StateHasChanged();
+                await Task.Delay(3000);
+                ClosePaymentModal();
+            }
+        }
+        catch (Exception)
+        {
+            IsProcessing = false;
+            IsSuccess = false;
+            PaymentMessage = "An unexpected error occurred. Please contact support.";
+            StateHasChanged();
+            await Task.Delay(3000);
+            ClosePaymentModal();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnPaymentCancelled()
+    {
+        IsProcessing = false;
+        IsSuccess = false;
+        PaymentMessage = "Payment was cancelled.";
+        StateHasChanged();
+        await Task.Delay(2000);
+        ClosePaymentModal();
+    }
+
+    public void Dispose()
+    {
+        _dotNetRef?.Dispose();
+    }
+        private void ClosePaymentModal()
+        {
+            ShowPaymentModal = false;
+
+           
+            SelectedEmi = null;
+            PaymentMessage = null;
+            IsSuccess = false;
+            IsProcessing = false;
+        }
+
+}
+

@@ -1,0 +1,67 @@
+@page "/"
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="landing-page relative min-h-screen text-indigo-950 overflow-hidden bg-gradient-to-r from-[#e8ecff] via-[#ffffff] to-[#f2e8ff]">
+    <div class="fixed top-0 left-0 right-0 h-1 z-[70] bg-transparent">
+        <div data-landing-scroll-progress class="h-full w-0 bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-500 shadow-[0_0_14px_rgba(99,102,241,0.45)] transition-[width] duration-150"></div>
+    </div>
+
+    <div class="absolute -top-40 -left-40 w-[500px] h-[500px] bg-indigo-400/25 blur-[120px] rounded-full"></div>
+    <div class="absolute top-1/2 -right-40 w-[500px] h-[500px] bg-violet-400/25 blur-[120px] rounded-full"></div>
+
+    <div class="relative z-10">
+        <PremiumNavbar />
+        <HeroSection />
+        
+
+        <ImpactStripSection />
+        <FeaturesSection />
+        <JourneyFlowSection />
+        <Loanworkflow />
+        <TeamSection />
+        <TechStackSection />
+        <FooterSection />
+    </div>
+</div>
+
+@code {
+    private Microsoft.JSInterop.IJSObjectReference? scrollRevealModule;
+    private Microsoft.JSInterop.IJSObjectReference? landingFlowModule;
+    private Microsoft.JSInterop.IJSObjectReference? landingFxModule;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        scrollRevealModule = await JS.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>(
+            "import", "./js/scrollReveal.js");
+        await scrollRevealModule.InvokeVoidAsync("initScrollReveal");
+
+        landingFlowModule = await JS.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>(
+            "import", "./js/landingFlow.js");
+        await landingFlowModule.InvokeVoidAsync("initLandingFlow");
+
+        landingFxModule = await JS.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>(
+            "import", "./js/landingFx.js");
+        await landingFxModule.InvokeVoidAsync("initLandingFx");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (scrollRevealModule is not null)
+        {
+            await scrollRevealModule.DisposeAsync();
+        }
+
+        if (landingFlowModule is not null)
+        {
+            await landingFlowModule.DisposeAsync();
+        }
+
+        if (landingFxModule is not null)
+        {
+            await landingFxModule.DisposeAsync();
+        }
+    }
+}

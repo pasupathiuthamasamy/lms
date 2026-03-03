@@ -1,0 +1,802 @@
+﻿@page "/customer/applications"
+@page "/customer/dashboard/applications"
+@namespace LoanManagementSystem.Web.Pages.Customer.MyApplications
+@using System.Globalization
+@using System.Linq
+@using System.Threading
+@using System.Threading.Tasks
+@using LoanManagementSystem.Core.DTOs.Customer
+@using LoanManagementSystem.Core.DTOs.Payment
+@inject LoanManagementSystem.Web.Services.CustomerApplicationsService CustomerApplicationsService
+@inject LoanManagementSystem.Web.Services.PaymentService PaymentService
+@inject LoanManagementSystem.Web.Auth.Services.AuthStateService AuthState
+@inject NavigationManager Nav
+
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/50 to-sky-50 text-slate-900">
+    <NavMenu />
+
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 py-6 space-y-6">
+
+        @if (isLoading)
+        {
+            <div class="rounded-3xl bg-white ring-1 ring-slate-200 p-6 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined animate-spin text-indigo-600">progress_activity</span>
+                    <div class="text-sm font-semibold text-slate-700">Loading applications...</div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- KPI Summary -->
+            <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                @KpiCard("Total", AllCount.ToString(), "All applications", "inventory_2", "text-indigo-700", "bg-indigo-50", "ring-indigo-200")
+                @KpiCard("Pending", PendingCount.ToString(), "In review", "hourglass_top", "text-amber-800", "bg-amber-50", "ring-amber-200")
+                @KpiCard("Approved", ApprovedCount.ToString(), "Agreement available", "check_circle", "text-emerald-700", "bg-emerald-50", "ring-emerald-200")
+                @KpiCard("Rejected", RejectedCount.ToString(), "Needs attention", "cancel", "text-rose-700", "bg-rose-50", "ring-rose-200")
+            </section>
+
+            <!-- Applications -->
+            <div class="rounded-3xl bg-white ring-1 ring-slate-200 shadow-[0_18px_55px_-45px_rgba(15,23,42,0.45)] overflow-hidden">
+                <div class="px-5 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex gap-3 lg:items-center lg:justify-end lg:gap-3 w-full lg:w-auto">
+
+                            <div class="relative w-full lg:w-[360px]">
+                                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">search</span>
+                                <input class="w-full rounded-2xl bg-white pl-10 pr-3 py-2.5 text-sm ring-1 ring-slate-200
+                                              focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                       placeholder="Search by loan type / application id..."
+                                       value="@search"
+                                       @oninput="OnSearchInput" />
+                            </div>
+
+                            <select class="w-full lg:w-[170px] rounded-2xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200
+                                           focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    value="@statusFilter"
+                                    @onchange="OnStatusChanged">
+                                <option value="all">All Status</option>
+                                <option value="Applied">Applied</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Rejected">Rejected</option>
+                                <option value="Active">Active</option>
+                            </select>
+
+                            <select class="w-full lg:w-[170px] rounded-2xl bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200
+                                           focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    value="@sort"
+                                    @onchange="OnSortChanged">
+                                <option value="newest">Newest</option>
+                                <option value="oldest">Oldest</option>
+                                <option value="amount_high">Amount High</option>
+                                <option value="amount_low">Amount Low</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                @if (apps.Count == 0)
+                {
+                    <div class="p-10 text-center">
+                        <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-slate-500">search_off</span>
+                        </div>
+                        <div class="mt-3 font-extrabold">No applications found</div>
+                        <div class="mt-1 text-sm text-slate-600">Try changing filters or search text.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm table-fixed">
+                            <thead class="bg-white text-slate-600">
+                                <tr class="border-b border-slate-200">
+                                    <th class="text-left px-5 py-3 text-xs font-semibold w-[34%]">Loan Type</th>
+                                    <th class="text-right px-5 py-3 text-xs font-semibold w-[14%]">Amount</th>
+                                    <th class="text-left px-5 py-3 text-xs font-semibold w-[16%]">Applied</th>
+                                    <th class="text-left px-5 py-3 text-xs font-semibold w-[18%]">Status</th>
+                                    <th class="text-right px-5 py-3 text-xs font-semibold w-[18%]">Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody class="divide-y divide-slate-200">
+                                @foreach (var a in apps)
+                                {
+                                    <tr class="hover:bg-indigo-50/30 transition align-top">
+                                        <td class="px-5 py-4">
+                                            <div class="font-extrabold text-slate-900 truncate max-w-[280px]">@a.LoanType</div>
+
+                                            @if (!string.IsNullOrWhiteSpace(a.Remarks))
+                                            {
+                                                <div class="mt-1 text-xs text-slate-500 line-clamp-1 max-w-[360px]">
+                                                    <span class="font-semibold">Remark:</span> @a.Remarks
+                                                </div>
+                                            }
+                                        </td>
+
+                                        <td class="px-5 py-4 text-right">
+                                            <div class="font-extrabold text-slate-900">
+                                                &#8377;@a.Amount.ToString("N0", CultureInfo.InvariantCulture)
+                                            </div>
+                                        </td>
+
+                                        <td class="px-5 py-4 text-slate-700">
+                                            <div class="whitespace-nowrap">@Fmt(a.AppliedAt)</div>
+                                        </td>
+
+                                        <td class="px-5 py-4">
+                                            <span class="@StatusPill(a.Status)">
+                                                <span class="material-symbols-outlined text-[16px]">@StatusIcon(a.Status)</span>
+                                                @a.Status
+                                            </span>
+                                        </td>
+
+                                        <td class="px-5 py-4 text-right">
+                                            @if (string.Equals(a.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <div class="inline-flex items-center justify-end gap-2 whitespace-nowrap">
+                                                    <button type="button"
+                                                            class="inline-flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs font-semibold text-slate-800
+                                                                   ring-1 ring-slate-200 hover:bg-slate-50 transition"
+                                                            @onclick="async () => await OpenPreview(a)">
+                                                        <span class="material-symbols-outlined text-[18px]">visibility</span>
+                                                        Preview
+                                                    </button>
+
+                                                    <button type="button"
+                                                            class="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white
+                                                                   hover:bg-indigo-700 transition"
+                                                            @onclick="@(() => OpenSign(a))">
+                                                        <span class="material-symbols-outlined text-[18px]">draw</span>
+                                                        Sign Agreement
+                                                    </button>
+                                                </div>
+                                            }
+                                            else if (string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <div class="inline-flex items-center justify-end gap-2 whitespace-nowrap">
+                                                    <button type="button"
+                                                            class="inline-flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs font-semibold text-slate-800
+                                                                   ring-1 ring-slate-200 hover:bg-slate-50 transition"
+                                                            @onclick="async () => await OpenPreview(a)">
+                                                        <span class="material-symbols-outlined text-[18px]">visibility</span>
+                                                        Preview
+                                                    </button>
+
+                                                    <button type="button"
+                                                            class="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white
+                                                                   hover:bg-emerald-700 transition"
+                                                            @onclick="@(() => DownloadAgreement(a))">
+                                                        <span class="material-symbols-outlined text-[18px]">download</span>
+                                                        Download
+                                                    </button>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-xs text-slate-400">No Actions</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@* =======================
+   FULLSCREEN PREVIEW MODAL
+   ======================= *@
+@if (showPreviewModal && selectedForPreview is not null)
+{
+    <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm">
+        <div class="h-full w-full bg-white flex flex-col">
+
+            <!-- Top bar -->
+            <div class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+                <div class="px-4 sm:px-6 py-4">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="text-lg sm:text-xl font-extrabold text-slate-900 truncate">
+                                Loan Agreement Preview
+                            </div>
+                            <div class="mt-0.5 text-xs text-slate-500 truncate">
+                                @selectedForPreview.LoanType • Application: @selectedForPreview.AppId
+                            </div>
+                            <div class="mt-1 text-[11px] text-slate-500">
+                                Loan ID: <span class="font-semibold text-slate-800">@selectedForPreview.AppId</span>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                class="shrink-0 rounded-2xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800
+                                       ring-1 ring-slate-200 hover:bg-slate-200"
+                                @onclick="ClosePreview">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content: 2-column on large screens, full-width table -->
+            <div class="flex-1 overflow-hidden">
+                <div class="h-full grid grid-cols-1 lg:grid-cols-[420px_1fr]">
+                    <!-- Left: Summary -->
+                    <aside class="h-full overflow-y-auto border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/60">
+                        <div class="p-4 sm:p-6 space-y-4">
+                            <div class="rounded-3xl bg-white ring-1 ring-slate-200 p-5">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <div class="text-sm font-extrabold text-slate-900">Loan Summary</div>
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            EMI schedule and penalty policy preview.
+                                        </div>
+                                    </div>
+
+                                    <span class="@StatusPill(selectedForPreview.Status)">
+                                        <span class="material-symbols-outlined text-[16px]">@StatusIcon(selectedForPreview.Status)</span>
+                                        @selectedForPreview.Status
+                                    </span>
+                                </div>
+
+                                <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                                    <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-3">
+                                        <div class="text-[11px] text-slate-500">Loan Type</div>
+                                        <div class="mt-1 font-extrabold text-slate-900 truncate">@selectedForPreview.LoanType</div>
+                                    </div>
+
+                                    <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-3">
+                                        <div class="text-[11px] text-slate-500">Principal</div>
+                                        <div class="mt-1 font-extrabold text-slate-900">
+                                            ₹@selectedForPreview.Amount.ToString("N0", CultureInfo.InvariantCulture)
+                                        </div>
+                                    </div>
+
+                                    <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-3">
+                                        <div class="text-[11px] text-slate-500">Interest Rate</div>
+                                        <div class="mt-1 font-extrabold text-slate-900">@selectedForPreview.InterestRate%</div>
+                                    </div>
+
+                                    <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-3">
+                                        <div class="text-[11px] text-slate-500">Tenure</div>
+                                        <div class="mt-1 font-extrabold text-slate-900">@selectedForPreview.TenureMonths months</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-3xl bg-amber-50 ring-1 ring-amber-200 p-5">
+                                <div class="flex items-start gap-3">
+                                    <span class="material-symbols-outlined text-amber-800">gavel</span>
+                                    <div>
+                                        <div class="text-sm font-extrabold text-amber-900">Overdue & Penalty Policy</div>
+
+                                        <ul class="mt-2 text-sm text-amber-900/90 space-y-1 list-disc pl-5">
+                                            <li>If an EMI is not paid on or before the due date, an overdue charge is applied.</li>
+                                            <li><span class="font-semibold">Penalty fee:</span> 20% of the EMI amount (one-time).</li>
+                                            <li><span class="font-semibold">Penal interest:</span> 36% per annum, calculated daily based on overdue days.</li>
+                                            <li><span class="font-semibold">Total charge:</span> Penalty fee + penal interest.</li>
+                                        </ul>
+
+                                        <div class="mt-2 text-xs text-amber-900/70">
+                                            Note: Charges are computed using overdue days from due date to current date.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- Right: Table (full height, sticky header) -->
+                    <section class="h-full overflow-hidden">
+                        <div class="h-full flex flex-col">
+                            <div class="px-4 sm:px-6 py-4 border-b border-slate-200 bg-white">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="text-sm font-extrabold text-slate-900">EMI Schedule</div>
+
+                                    <div class="text-xs text-slate-500">
+                                        Showing: <span class="font-semibold text-slate-700">@PreviewEmis.Count</span> installments
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex-1 overflow-auto">
+                                <table class="min-w-full text-sm">
+                                    <thead class="sticky top-0 z-10 bg-slate-50 text-slate-600 ring-1 ring-slate-200">
+                                        <tr>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[80px]">#</th>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[160px]">Due Date</th>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[160px]">EMI</th>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[160px]">Principal</th>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[160px]">Interest</th>
+                                            <th class="text-left px-4 py-3 text-xs font-semibold w-[140px]">Status</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody class="divide-y divide-slate-200">
+                                        @if (isEmiLoading)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="px-4 py-10 text-center text-slate-500 text-sm">
+                                                    <span class="inline-flex items-center gap-2">
+                                                        <span class="material-symbols-outlined animate-spin text-indigo-600">progress_activity</span>
+                                                        Loading EMI schedule...
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(emiError))
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="px-4 py-10 text-center text-rose-700 text-sm">
+                                                    Failed to load EMI schedule: @emiError
+                                                </td>
+                                            </tr>
+                                        }
+                                        else if (PreviewEmis.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="px-4 py-10 text-center text-slate-500 text-sm">
+                                                    No EMI schedule found.
+                                                </td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var row in PreviewEmis)
+                                            {
+                                                <tr class="hover:bg-slate-50">
+                                                    <td class="px-4 py-3 font-semibold text-slate-900">@row.EmiNumber</td>
+                                                    <td class="px-4 py-3">@Fmt(row.DueDate)</td>
+                                                    <td class="px-4 py-3 font-extrabold text-slate-900">&#8377;@row.EmiAmount.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                                    <td class="px-4 py-3">&#8377;@row.PrincipalAmount.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                                    <td class="px-4 py-3">&#8377;@row.InterestAmount.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                                    <td class="px-4 py-3">
+                                                        @if (row.IsPaid)
+                                                        {
+                                                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold
+                                                                         bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                                                                Paid
+                                                            </span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold
+                                                                         bg-amber-50 text-amber-800 ring-1 ring-amber-200">
+                                                                Pending
+                                                            </span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Bottom bar actions (NO Sign if Active) -->
+            <div class="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
+                <div class="px-4 sm:px-6 py-4 flex justify-end gap-2">
+                    @if (string.Equals(selectedForPreview.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <button type="button"
+                                class="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white
+                                       hover:bg-emerald-700 transition"
+                                @onclick="@(() => DownloadAgreement(selectedForPreview))">
+                            <span class="material-symbols-outlined text-[18px]">download</span>
+                            Download
+                        </button>
+                    }
+                    else if (string.Equals(selectedForPreview.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <button type="button"
+                                class="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white
+                                       hover:bg-indigo-700 transition"
+                                @onclick="@(() => OpenSign(selectedForPreview))">
+                            <span class="material-symbols-outlined text-[18px]">draw</span>
+                            Sign Agreement
+                        </button>
+                    }
+                </div>
+            </div>
+
+        </div>
+    </div>
+}
+
+@* ==========================
+   SIGN MODAL (NO INPUT FIELD)
+   ========================== *@
+@if (showSignModal && selectedForSign is not null)
+{
+    <div class="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl rounded-3xl bg-white ring-1 ring-slate-200 shadow-[0_22px_70px_-35px_rgba(15,23,42,0.7)] overflow-hidden">
+
+            <div class="flex items-center justify-between p-4 sm:p-5 border-b border-slate-200 bg-white/90">
+                <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-slate-900 truncate">Digital Signature</div>
+                    <div class="text-xs text-slate-500 truncate">@selectedForSign.LoanType • @selectedForSign.AppId</div>
+                </div>
+
+                <button type="button"
+                        class="rounded-2xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200"
+                        @onclick="CloseSign">
+                    Close
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 space-y-4">
+                <div class="rounded-3xl bg-slate-50 ring-1 ring-slate-200 p-4 text-sm text-slate-700">
+                    <div class="font-semibold text-slate-900">You are signing electronically</div>
+                    <div class="mt-1 text-xs text-slate-500">
+                        Clicking <span class="font-semibold">Sign Now</span> will record your agreement and mark the loan as signed.
+                    </div>
+                </div>
+
+                <div class="rounded-3xl bg-white ring-1 ring-slate-200 p-4">
+                    <div class="text-xs font-semibold text-slate-600">Signature preview</div>
+
+                    <div class="mt-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4">
+                        <div class="text-[11px] text-slate-500">Signed by</div>
+                        <div class="mt-1 text-3xl sm:text-4xl font-semibold italic text-slate-900">
+                            @GetUserDisplayName()
+                        </div>
+                        <div class="mt-2 text-[11px] text-slate-500">
+                            This is a digital signature preview (typed/biometric not captured).
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(signApiError))
+                    {
+                        <div class="mt-3 rounded-2xl bg-rose-50 ring-1 ring-rose-200 p-3 text-xs text-rose-800">
+                            @signApiError
+                        </div>
+                    }
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button"
+                            class="rounded-2xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200"
+                            @onclick="CloseSign"
+                            disabled="@isSigning">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                            disabled="@isSigning"
+                            @onclick="ConfirmSigned">
+                        @if (isSigning)
+                        {
+                            <span class="inline-flex items-center gap-2">
+                                <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+                                Signing...
+                            </span>
+                        }
+                        else
+                        {
+                            <span>Sign Now</span>
+                        }
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    private List<CustomerApplicationCardDto> apps = new();
+    private CustomerApplicationsSummaryDto summary = new();
+
+    private bool isLoading = true;
+    private string? loadError;
+    private Guid userId;
+
+    private string search = "";
+    private string sort = "newest";
+    private string statusFilter = "all";
+
+    private bool showPreviewModal;
+    private bool showSignModal;
+
+    private CustomerApplicationCardDto? selectedForPreview;
+    private CustomerApplicationCardDto? selectedForSign;
+
+    private List<PaymentResponseDto> PreviewEmis = new();
+    private bool isEmiLoading;
+    private string? emiError;
+
+    private CancellationTokenSource? _filterCts;
+
+    private bool isSigning;
+    private string? signApiError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse(AuthState.State.UserId, out userId))
+        {
+            Nav.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        await LoadApplications();
+    }
+
+    private async Task LoadApplications()
+    {
+        try
+        {
+            isLoading = true;
+            loadError = null;
+
+            summary = await CustomerApplicationsService.GetSummaryAsync(userId) ?? new();
+            apps = await CustomerApplicationsService.GetFilteredApplicationsAsync(userId, statusFilter, search, sort) ?? new();
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private int AllCount => summary.TotalCount;
+    private int PendingCount => summary.PendingCount;
+    private int ApprovedCount => summary.ApprovedCount;
+    private int RejectedCount => summary.RejectedCount;
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString() ?? "";
+
+        _filterCts?.Cancel();
+        _filterCts = new CancellationTokenSource();
+        var token = _filterCts.Token;
+
+        try
+        {
+            await Task.Delay(350, token);
+
+            isLoading = true;
+            loadError = null;
+
+            apps = await CustomerApplicationsService.GetFilteredApplicationsAsync(userId, statusFilter, search, sort) ?? new();
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnStatusChanged(ChangeEventArgs e)
+    {
+        statusFilter = e.Value?.ToString() ?? "all";
+        await RefreshApplicationsImmediate();
+    }
+
+    private async Task OnSortChanged(ChangeEventArgs e)
+    {
+        sort = e.Value?.ToString() ?? "newest";
+        await RefreshApplicationsImmediate();
+    }
+
+    private async Task RefreshApplicationsImmediate()
+    {
+        _filterCts?.Cancel();
+
+        try
+        {
+            isLoading = true;
+            loadError = null;
+
+            apps = await CustomerApplicationsService.GetFilteredApplicationsAsync(userId, statusFilter, search, sort) ?? new();
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OpenPreview(CustomerApplicationCardDto app)
+    {
+        selectedForPreview = app;
+        showPreviewModal = true;
+
+        isEmiLoading = true;
+        emiError = null;
+        PreviewEmis = new();
+
+        try
+        {
+            // expects LoanId (your AppId is used as LoanId)
+            PreviewEmis = await PaymentService.GetEmiScheduleAsync(app.AppId);
+        }
+        catch (Exception ex)
+        {
+            emiError = ex.Message;
+        }
+        finally
+        {
+            isEmiLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ClosePreview()
+    {
+        showPreviewModal = false;
+        selectedForPreview = null;
+        PreviewEmis = new();
+        emiError = null;
+        isEmiLoading = false;
+    }
+
+    private void OpenSign(CustomerApplicationCardDto? app)
+    {
+        if (app is null) return;
+
+        // Safety: don't allow signing if already Active
+        if (string.Equals(app.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        selectedForSign = app;
+        showSignModal = true;
+
+        signApiError = null;
+        isSigning = false;
+    }
+
+    private void CloseSign()
+    {
+        showSignModal = false;
+        selectedForSign = null;
+        signApiError = null;
+        isSigning = false;
+    }
+
+    private async Task ConfirmSigned()
+    {
+        if (selectedForSign is null) return;
+
+        signApiError = null;
+
+        try
+        {
+            isSigning = true;
+
+            var res = await CustomerApplicationsService.SignAgreementAsync(selectedForSign.AppId);
+
+            if (res == null || !res.Success)
+            {
+                signApiError = res?.Error?.Message ?? "Signing failed. Please try again.";
+                return;
+            }
+
+            // Update list
+            var idx = apps.FindIndex(x => x.AppId == selectedForSign.AppId);
+            if (idx >= 0)
+            {
+                apps[idx].IsAgreementSigned = true;
+
+                // If your backend changes status to Active after signing, reflect it here for UI instantly
+                apps[idx].Status = "Active";
+            }
+
+            // Update preview card too (if open)
+            if (selectedForPreview?.AppId == selectedForSign.AppId)
+            {
+                selectedForPreview.IsAgreementSigned = true;
+                selectedForPreview.Status = "Active";
+            }
+
+            showSignModal = false;
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            signApiError = ex.Message;
+        }
+        finally
+        {
+            isSigning = false;
+        }
+    }
+
+    private Task DownloadAgreement(CustomerApplicationCardDto a)
+    {
+        CustomerApplicationsService.DownloadAgreement(a.AppId);
+        return Task.CompletedTask;
+    }
+
+    // Tries to read FullName/UserName/Name from AuthState.State safely via reflection (won't break compile).
+    private string GetUserDisplayName()
+    {
+        try
+        {
+            var st = AuthState?.State;
+            if (st is null) return "Customer";
+
+            string? TryProp(string prop)
+                => st.GetType().GetProperty(prop)?.GetValue(st)?.ToString();
+
+            var name =
+                TryProp("FullName") ??
+                TryProp("UserName") ??
+                TryProp("Name") ??
+                TryProp("Email");
+
+            return string.IsNullOrWhiteSpace(name) ? "Customer" : name.Trim();
+        }
+        catch
+        {
+            return "Customer";
+        }
+    }
+
+    private string StatusIcon(string status)
+    {
+        if (string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase))
+            return "check_circle";
+
+        if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
+            return "verified";
+
+        if (string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase))
+            return "cancel";
+
+        return "hourglass_top";
+    }
+
+    private string StatusPill(string status)
+    {
+        var baseCls = "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1";
+
+        if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
+            return $"{baseCls} bg-emerald-50 text-emerald-700 ring-emerald-200";
+
+        if (string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase))
+            return $"{baseCls} bg-emerald-50 text-emerald-700 ring-emerald-200";
+
+        if (string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase))
+            return $"{baseCls} bg-rose-50 text-rose-700 ring-rose-200";
+
+        return $"{baseCls} bg-amber-50 text-amber-800 ring-amber-200";
+    }
+
+    private static string Fmt(DateTime dt) => dt.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    private RenderFragment KpiCard(string label, string value, string hint, string icon, string text, string bg, string ring)
+        => @<div class="rounded-3xl bg-white/90 backdrop-blur ring-1 ring-slate-200 p-4 shadow-[0_16px_45px_-35px_rgba(15,23,42,0.45)]">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <div class="text-xs text-slate-500">@label</div>
+                    <div class="mt-1 text-2xl font-extrabold @text">@value</div>
+                    <div class="mt-1 text-xs text-slate-500">@hint</div>
+                </div>
+                <div class="w-10 h-10 rounded-2xl @bg ring-1 @ring flex items-center justify-center">
+                    <span class="material-symbols-outlined @text">@icon</span>
+                </div>
+            </div>
+        </div>;
+}

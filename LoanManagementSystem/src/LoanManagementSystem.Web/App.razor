@@ -1,0 +1,42 @@
+﻿@namespace LoanManagementSystem.Web
+@using LoanManagementSystem.Web.Auth.Services
+@using LoanManagementSystem.Web.Layout
+@inject AuthStorage Storage
+@inject AuthStateService AuthState
+
+@if (_ready)
+{
+    <Router AppAssembly="@typeof(Program).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData"
+                       DefaultLayout="@typeof(MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+
+        <NotFound>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <h1 class="text-center mt-10 text-2xl font-bold">
+                    Page not found
+                </h1>
+            </LayoutView>
+        </NotFound>
+    </Router>
+}
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (token, userId, role) = await Storage.Get();
+
+        if (!string.IsNullOrWhiteSpace(token)
+            && !string.IsNullOrWhiteSpace(userId)
+            && role.HasValue)
+        {
+            AuthState.SetAuth(userId, role.Value);
+        }
+
+        _ready = true;
+    }
+}

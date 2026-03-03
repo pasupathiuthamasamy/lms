@@ -1,0 +1,8 @@
+@using LoanManagementSystem.Web.Shared
+@inherits LayoutComponentBase
+
+<RoleGuard AllowedRoles="Manager">
+    <div class="min-h-screen bg-slate-50">
+        @Body
+    </div>
+</RoleGuard>

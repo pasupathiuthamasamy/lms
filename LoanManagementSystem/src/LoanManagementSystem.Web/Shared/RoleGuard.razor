@@ -1,0 +1,56 @@
+@using System.Linq
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+@if (_isAuthorized)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] 
+    public RenderFragment? ChildContent { get; set; }
+    
+    [Parameter] 
+    public string? AllowedRoles { get; set; }
+    
+    [Parameter] 
+    public string RedirectTo { get; set; } = "/forbidden";
+    
+    private bool _isAuthorized;
+
+    protected override void OnInitialized()
+    {
+        CheckAuthorization();
+    }
+
+    private void CheckAuthorization()
+    {
+        if (!AuthState.State.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/unauthorized");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AllowedRoles))
+        {
+            _isAuthorized = true;
+            return;
+        }
+
+        var allowedRoles = AllowedRoles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(r => r.Trim())
+            .ToList();
+
+        _isAuthorized = allowedRoles.Contains(
+            AuthState.State.Role.ToString(), 
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        if (!_isAuthorized)
+        {
+            Navigation.NavigateTo(RedirectTo);
+        }
+    }
+}

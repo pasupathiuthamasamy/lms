@@ -1,0 +1,125 @@
+<section id="team" class="bg-gradient-to-r from-[#e8ecff] via-white to-[#f2e8ff] py-14 text-indigo-950 overflow-hidden">
+
+    <div class="max-w-7xl mx-auto px-6">
+
+        <!-- Heading -->
+        <div class="text-center mb-12">
+            <h2 class="text-4xl font-bold tracking-tight">
+                Our Leadership
+            </h2>
+            <p class="text-indigo-600 mt-2 text-sm">
+                The team driving innovation in digital lending.
+            </p>
+        </div>
+
+        <!-- Train Container -->
+        <div class="relative overflow-hidden">
+
+            <div class="flex gap-8 w-max animate-train hover:[animation-play-state:paused]">
+
+                @foreach (var member in TeamMembers.Concat(TeamMembers))
+                {
+                    <div class="relative w-[230px] h-[320px] flex-shrink-0 
+                                group perspective transition-transform duration-500 hover:-translate-y-3">
+
+                        <!-- Flip Wrapper -->
+                        <div class="relative w-full h-full transform preserve-3d 
+                                    duration-500 ease-[cubic-bezier(0.4,0.2,0.2,1)]
+                                    group-hover:rotate-y-180">
+
+                            <!-- FRONT -->
+                            <div class="absolute w-full h-full backface-hidden 
+                                        rounded-2xl overflow-hidden
+                                        shadow-[0_20px_50px_rgba(79,70,229,0.25)]
+                                        border border-white/30">
+
+                                <img src="@member.Image"
+                                     class="w-full h-full object-cover" />
+
+                                <div class="absolute inset-0 bg-gradient-to-t 
+                                            from-indigo-950/80 via-indigo-900/30 to-transparent">
+                                </div>
+
+                                <div class="absolute bottom-0 left-0 w-full p-4">
+                                    <h3 class="text-sm font-semibold text-white tracking-wide">
+                                        @member.Name
+                                    </h3>
+                                    <p class="text-indigo-200 text-xs mt-1">
+                                        @member.Role
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- BACK -->
+                            <!-- BACK -->
+<div class="absolute w-full h-full rotate-y-180 backface-hidden
+            rounded-2xl
+            bg-gradient-to-br from-white via-[#f5f3ff] to-violet-100
+            border border-violet-200
+            shadow-[0_25px_60px_rgba(124,58,237,0.20)]
+            flex flex-col justify-center items-center
+            p-6 text-center">
+
+    <!-- Soft Glow Overlay -->
+    <div class="absolute inset-0 bg-gradient-to-br 
+                from-white/70 via-transparent to-violet-200/40 
+                rounded-2xl">
+    </div>
+
+    <div class="relative z-10">
+        <span class="px-3 py-1 rounded-full 
+                     bg-violet-100 text-violet-700
+                     text-[11px] font-semibold 
+                     mb-4 inline-block tracking-wide
+                     border border-violet-200">
+            Leadership Insight
+        </span>
+
+        <p class="text-indigo-800 text-sm leading-relaxed">
+            @GetRoleSentence(member.Role)
+        </p>
+    </div>
+
+</div>
+
+
+                        </div>
+                    </div>
+                }
+
+            </div>
+        </div>
+    </div>
+</section>
+
+
+@code {
+
+    public class TeamMember
+    {
+        public string Name { get; set; } = "";
+        public string Image { get; set; } = "";
+        public string Role { get; set; } = "";
+    }
+
+    private List<TeamMember> TeamMembers = new()
+    {
+        new TeamMember { Name = "Sreyas ", Image = "images/team/team1.jpg", Role="Founder"},
+        new TeamMember { Name = "Rijo Reji", Image = "images/team/team2.jpg"  , Role="Founder"},
+        new TeamMember { Name = "Kisanth R", Image = "images/team/team3.jpg" ,Role="Vice President"},
+        new TeamMember { Name = "Anna Dejo", Image = "images/team/team4.jpg",Role="Co-Founder" },
+        new TeamMember { Name = "Pasupathi U", Image = "images/team/team5.jpg" ,Role="CEO"},
+        new TeamMember { Name = "Yashaswini C", Image = "images/team/team6.jpg" ,Role="Chief Financial Officer"}
+    };
+
+    private static string GetRoleSentence(string role) => role switch
+{
+    "Founder" => "Shapes the core vision and defines long-term strategic direction of the platform.",
+    "Co-Founder" => "Drives execution across technology, operations, and growth initiatives.",
+    "CEO" => "Leads business strategy, partnerships, and overall company performance.",
+    "Vice President" => "Oversees strategic execution and ensures operational excellence.",
+    "Chief Financial Officer" => "Manages financial strategy, capital allocation, and revenue optimization.",
+    _ => "Leads high-impact initiatives and contributes to organizational growth."
+};
+
+}

@@ -1,0 +1,438 @@
+@page "/admin/reports"
+@using System.Globalization
+@using System.Text.Json.Nodes
+@using LoanManagementSystem.Core.DTOs.Admin.LoanFlow
+@using LoanManagementSystem.Core.Dtos.Admin.LoanTypes
+@using LoanManagementSystem.Core.Dtos.Admin.Payments
+@using LoanManagementSystem.Core.Dtos.Admin.Kyc
+@using LoanManagementSystem.Core.Dtos.Admin.Amounts
+
+@inject LoanManagementSystem.Web.Services.AdminReportClientService AdminReportClientService
+
+<div class="min-h-screen w-full bg-gradient-to-br from-slate-50 to-sky-50 text-slate-900 overflow-hidden">
+    <div class="w-full">
+        <div class="sticky top-2 z-20 bg-white/80 backdrop-blur border-b border-slate-200">
+            <div class="mx-auto max-w-7xl px-3 sm:px-6">
+                <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap
+                            scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
+                    @TabPill("loanflow", "Loan Flow", "timeline")
+                    @TabPill("loantypes", "Loan Types", "category")
+                    @TabPill("payments", "Payments", "payments")
+                    @TabPill("kyc", "KYC", "verified_user")
+                    @TabPill("amounts", "Amounts", "query_stats")
+                </div>
+            </div>
+        </div>
+
+        <!-- ✅ CONTENT -->
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-6 space-y-6">
+            @if (!IsReady)
+            {
+                <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-4 text-sm text-slate-600">
+                    Loading reports…
+                </div>
+            }
+            else
+            {
+                <section class="rounded-3xl bg-white/95 ring-1 ring-slate-200 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.35)] overflow-hidden">
+                    <div class="p-4 sm:p-5">
+                        <div class="grid gap-4">
+
+                            <!-- KPI Row -->
+                            <div class="grid gap-3 sm:grid-cols-4 xl:grid-cols-4">
+                                @if (SelectedModule == "loanflow")
+                                {
+                                    @KpiTile("Applied", totalApplied.ToString("N0"), "Total applications", "bg-slate-50 ring-slate-200 text-slate-900", "assignment")
+                                    @KpiTile("Approved", approvedLoans.ToString("N0"), "Approved", "bg-emerald-50 ring-emerald-200 text-emerald-900", "check_circle")
+                                    @KpiTile("Pending", pendingLoans.ToString("N0"), "Pending", "bg-amber-50 ring-amber-200 text-amber-950", "pending_actions")
+                                    @KpiTile("Rejected", rejectedLoans.ToString("N0"), "Rejected", "bg-rose-50 ring-rose-200 text-rose-950", "cancel")
+                                }
+                                else if (SelectedModule == "loantypes")
+                                {
+                                    @KpiTile("Types", loanTypesCount.ToString("N0"), "Loan categories", "bg-slate-50 ring-slate-200 text-slate-900", "category")
+                                    @KpiTile("Approved", ltApproved.ToString("N0"), "Total approved", "bg-emerald-50 ring-emerald-200 text-emerald-900", "check_circle")
+                                    @KpiTile("Pending", ltApplied.ToString("N0"), "Total pending", "bg-amber-50 ring-amber-200 text-amber-950", "pending_actions")
+                                    @KpiTile("Rejected", ltRejected.ToString("N0"), "Total rejected", "bg-rose-50 ring-rose-200 text-rose-950", "cancel")
+                                }
+                                else if (SelectedModule == "payments")
+                                {
+                                    @KpiTile("Success", paymentsSuccess.ToString("N0"), "Successful payments", "bg-emerald-50 ring-emerald-200 text-emerald-900", "task_alt")
+                                    @KpiTile("Failed", paymentsFailed.ToString("N0"), "Failed payments", "bg-rose-50 ring-rose-200 text-rose-950", "error")
+                                }
+                                else if (SelectedModule == "kyc")
+                                {
+                                    @KpiTile("Customers", totalCustomers.ToString("N0"), "Total customers", "bg-slate-50 ring-slate-200 text-slate-900", "groups")
+                                    @KpiTile("Approved", kycApproved.ToString("N0"), "KYC approved", "bg-emerald-50 ring-emerald-200 text-emerald-900", "verified")
+                                    @KpiTile("Pending", kycPending.ToString("N0"), "KYC pending", "bg-amber-50 ring-amber-200 text-amber-950", "pending_actions")
+                                    @KpiTile("Rejected", kycRejected.ToString("N0"), "KYC rejected", "bg-rose-50 ring-rose-200 text-rose-950", "cancel")
+                                }
+                                else if (SelectedModule == "amounts")
+                                {
+                                    @KpiTile("Disbursed", CompactMoney(totalDisbursed), "Total disbursed (6 months)", "bg-sky-50 ring-sky-200 text-sky-900", "savings")
+                                    @KpiTile("This Month", CompactMoney(thisMonthDisbursed), "Current month disbursed", "bg-emerald-50 ring-emerald-200 text-emerald-900", "task_alt")
+                                    @KpiTile("Avg / Month", CompactMoney(avgDisbursed), "Average disbursed", "bg-slate-50 ring-slate-200 text-slate-900", "insights")
+                                    @KpiTile("Months", monthsCount.ToString("N0"), "Trend points", "bg-slate-50 ring-slate-200 text-slate-900", "timeline")
+                                }
+                            </div>
+
+                            <!-- Chart -->
+                            <div class="rounded-2xl ring-1 ring-slate-200 bg-gradient-to-b from-white to-slate-50/60 overflow-hidden">
+                                <div class="p-4 border-b border-slate-200 flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold uppercase tracking-wider @ModuleToneText()">@ModuleTitle()</p>
+                                        <h4 class="mt-1 text-sm font-extrabold text-slate-900">@ModuleSubtitle()</h4>
+                                    </div>
+                                    <span class="shrink-0 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold ring-1 @ModuleToneBadge()">
+                                        <span class="material-symbols-outlined text-[16px]">@ModuleIcon()</span>
+                                        @ModuleChip()
+                                    </span>
+                                </div>
+
+                                <div class="p-3 sm:p-4">
+                                    <div class="rounded-xl bg-white ring-1 ring-slate-200 p-2 sm:p-3">
+                                        @if (SelectedModule == "loanflow")
+                                        {
+                                            <Chart Option="@optLoansTrendLine" Width="100%" Height="380px" />
+                                        }
+                                        else if (SelectedModule == "loantypes")
+                                        {
+                                            <Chart Option="@optLoanTypeStacked" Width="100%" Height="380px" />
+                                        }
+                                        else if (SelectedModule == "payments")
+                                        {
+                                            <Chart Option="@optPaymentsBar" Width="100%" Height="380px" />
+                                        }
+                                        else if (SelectedModule == "kyc")
+                                        {
+                                            <Chart Option="@optKycStatus" Width="100%" Height="380px" />
+                                        }
+                                        else if (SelectedModule == "amounts")
+                                        {
+                                            <Chart Option="@optDisbursedLine" Width="100%" Height="380px" />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    string SelectedModule { get; set; } = "loanflow";
+
+    //Loanflow
+    int totalApplied = 0;
+    int approvedLoans = 0;
+    int pendingLoans = 0;
+    int rejectedLoans = 0;
+
+    // Loantypes
+    int loanTypesCount = 0;
+    int ltApplied = 0;
+    int ltApproved = 0;
+    int ltRejected = 0;
+
+    //Payments
+    int paymentsSuccess = 0;
+    int paymentsFailed = 0;
+
+    //KYC
+    int totalCustomers = 0;
+    int kycApproved = 0;
+    int kycPending = 0;
+    int kycRejected = 0;
+    int kycNotApplied = 0;
+
+    //Amounts
+    decimal totalDisbursed = 0m;
+    decimal thisMonthDisbursed = 0m;
+    decimal avgDisbursed = 0m;
+    int monthsCount = 0;
+
+    // ========= CHART OPTIONS =========
+    string? optLoansTrendLine, optLoanTypeStacked, optPaymentsBar, optKycStatus, optDisbursedLine;
+
+    bool IsReady =>
+        !string.IsNullOrWhiteSpace(optLoansTrendLine) &&
+        !string.IsNullOrWhiteSpace(optLoanTypeStacked) &&
+        !string.IsNullOrWhiteSpace(optPaymentsBar) &&
+        !string.IsNullOrWhiteSpace(optKycStatus) &&
+        !string.IsNullOrWhiteSpace(optDisbursedLine);
+
+    protected override async Task OnInitializedAsync()
+    {
+        JsonArray Palette(params string[] colors) => new JsonArray(colors.Select(c => (JsonNode)c).ToArray());
+
+        //  LOAN FLOW
+        var loanflow = await AdminReportClientService.GetLoanFlowAsync(6);
+        if (loanflow is not null)
+        {
+            totalApplied = loanflow.Applied;
+            approvedLoans = loanflow.Approved;
+            pendingLoans = loanflow.Pending;
+            rejectedLoans = loanflow.Rejected;
+
+            var labels = loanflow.Trend.Select(x => x.Label).ToArray();
+            var appliedArr = loanflow.Trend.Select(x => x.Applied).ToArray();
+            var apprArr = loanflow.Trend.Select(x => x.Approved).ToArray();
+            var pendArr = loanflow.Trend.Select(x => x.Pending).ToArray();
+            var rejArr = loanflow.Trend.Select(x => x.Rejected).ToArray();
+
+            optLoansTrendLine = new JsonObject
+            {
+                ["color"] = Palette("#0ea5e9", "#22c55e", "#fbbf24", "#ef4444"),
+                ["tooltip"] = new JsonObject { ["trigger"] = "axis" },
+                ["legend"] = new JsonObject { ["top"] = "bottom" },
+                ["grid"] = new JsonObject { ["left"]="6%", ["right"]="3%", ["top"]="10%", ["bottom"]="18%" },
+                ["xAxis"] = new JsonObject { ["type"]="category", ["data"]=new JsonArray(labels.Select(m => (JsonNode)m).ToArray()) },
+                ["yAxis"] = new JsonObject { ["type"]="value" },
+                ["series"] = new JsonArray
+                {
+                    new JsonObject { ["name"]="Total Applications", ["type"]="line", ["smooth"]=true, ["symbol"]="circle", ["symbolSize"]=7, ["data"]=new JsonArray(appliedArr.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Approved",           ["type"]="line", ["smooth"]=true, ["symbol"]="circle", ["symbolSize"]=7, ["data"]=new JsonArray(apprArr.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Pending",            ["type"]="line", ["smooth"]=true, ["symbol"]="circle", ["symbolSize"]=7, ["data"]=new JsonArray(pendArr.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Rejected",           ["type"]="line", ["smooth"]=true, ["symbol"]="circle", ["symbolSize"]=7, ["data"]=new JsonArray(rejArr.Select(v => (JsonNode)v).ToArray()) },
+                }
+            }.ToJsonString();
+        }
+        else optLoansTrendLine = "{}";
+
+        // LOAN TYPES
+        var loantypes = await AdminReportClientService.GetLoanTypesAsync(6);
+        if (loantypes is not null)
+        {
+            loanTypesCount = loantypes.Types;
+            ltApplied = loantypes.Applied;
+            ltApproved = loantypes.Approved;
+            ltRejected = loantypes.Rejected;
+
+            var typeLabels = loantypes.Series.Select(s => s.LoanTypeName).ToArray();
+            var appliedByType = loantypes.Series.Select(s => s.Applied).ToArray();
+            var approvedByType = loantypes.Series.Select(s => s.Approved).ToArray();
+            var rejectedByType = loantypes.Series.Select(s => s.Rejected).ToArray();
+            var totalByType = loantypes.Series.Select(s => s.Total).ToArray();
+
+            optLoanTypeStacked = new JsonObject
+            {
+                ["color"] = Palette("#22c55e", "#fbbf24", "#ef4444", "#0ea5e9"),
+                ["tooltip"] = new JsonObject { ["trigger"] = "axis" },
+                ["legend"] = new JsonObject { ["top"] = "bottom" },
+                ["grid"] = new JsonObject { ["left"]="8%", ["right"]="3%", ["top"]="10%", ["bottom"]="18%" },
+                ["xAxis"] = new JsonObject { ["type"]="category", ["data"]=new JsonArray(typeLabels.Select(t => (JsonNode)t).ToArray()) },
+                ["yAxis"] = new JsonObject { ["type"] = "value" },
+                ["series"] = new JsonArray
+                {
+                    new JsonObject { ["name"]="Approved", ["type"]="bar", ["stack"]="decisions", ["data"]=new JsonArray(approvedByType.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Pending",  ["type"]="bar", ["stack"]="decisions", ["data"]=new JsonArray(appliedByType.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Rejected", ["type"]="bar", ["stack"]="decisions", ["data"]=new JsonArray(rejectedByType.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Total",    ["type"]="line", ["smooth"]=true, ["symbol"]="circle", ["symbolSize"]=8, ["data"]=new JsonArray(totalByType.Select(v => (JsonNode)v).ToArray()) },
+                }
+            }.ToJsonString();
+        }
+        else optLoanTypeStacked = "{}";
+
+        // PAYMENTS
+        var payments = await AdminReportClientService.GetPaymentsAsync(6);
+        if (payments is not null)
+        {
+            paymentsSuccess = payments.Success;
+            paymentsFailed = payments.Failed;
+
+            var labels = payments.Trend.Select(x => x.Label).ToArray();
+            var successArr = payments.Trend.Select(x => x.Success).ToArray();
+            var failedArr = payments.Trend.Select(x => x.Failed).ToArray();
+
+            optPaymentsBar = new JsonObject
+            {
+                ["color"] = Palette("#22c55e", "#ef4444"),
+                ["tooltip"] = new JsonObject { ["trigger"] = "axis" },
+                ["legend"]  = new JsonObject { ["top"] = "bottom" },
+                ["grid"] = new JsonObject { ["left"]="8%", ["right"]="3%", ["top"]="10%", ["bottom"]="18%" },
+                ["xAxis"] = new JsonObject { ["type"]="category", ["data"]=new JsonArray(labels.Select(m => (JsonNode)m).ToArray()) },
+                ["yAxis"] = new JsonObject { ["type"]="value" },
+                ["series"] = new JsonArray
+                {
+                    new JsonObject { ["name"]="Success", ["type"]="bar", ["data"]=new JsonArray(successArr.Select(v => (JsonNode)v).ToArray()) },
+                    new JsonObject { ["name"]="Failed",  ["type"]="bar", ["data"]=new JsonArray(failedArr.Select(v => (JsonNode)v).ToArray()) },
+                }
+            }.ToJsonString();
+        }
+        else optPaymentsBar = "{}";
+
+        // KYC
+        var kyc = await AdminReportClientService.GetKycAsync();
+        if (kyc is not null)
+        {
+            totalCustomers = kyc.TotalCustomers;
+            kycApproved = kyc.Approved;
+            kycPending = kyc.Pending;
+            kycRejected = kyc.Rejected;
+            kycNotApplied = kyc.NotApplied;
+
+            optKycStatus = new JsonObject
+            {
+                ["color"] = Palette("#22c55e", "#fbbf24", "#ef4444", "#94a3b8"),
+                ["tooltip"] = new JsonObject { ["trigger"] = "item" },
+                ["legend"]  = new JsonObject { ["top"] = "bottom" },
+                ["series"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["type"]="pie",
+                        ["radius"]=new JsonArray("45%","70%"),
+                        ["center"]=new JsonArray("50%","45%"),
+                        ["label"]=new JsonObject { ["show"]=true, ["formatter"]="{b}: {c}" },
+                        ["data"]=new JsonArray
+                        {
+                            new JsonObject{ ["value"]=kycApproved,   ["name"]="Approved" },
+                            new JsonObject{ ["value"]=kycPending,    ["name"]="Pending" },
+                            new JsonObject{ ["value"]=kycRejected,   ["name"]="Rejected" },
+                            new JsonObject{ ["value"]=kycNotApplied, ["name"]="Not Applied" },
+                        }
+                    }
+                }
+            }.ToJsonString();
+        }
+        else optKycStatus = "{}";
+
+        //  AMOUNTS
+        var amounts = await AdminReportClientService.GetAmountsAsync(6);
+
+        if (amounts is not null && amounts.Count > 0)
+        {
+            monthsCount = amounts.Count;
+
+            totalDisbursed = amounts.Sum(x => x.Disbursed);
+            thisMonthDisbursed = amounts.OrderByDescending(x => x.MonthStart).First().Disbursed;
+            avgDisbursed = totalDisbursed / monthsCount;
+
+            var labels = amounts.Select(x => x.Label).ToArray();
+            var disbArr = amounts.Select(x => x.Disbursed).ToArray();
+
+            optDisbursedLine = new JsonObject
+            {
+                ["color"] = Palette("#0ea5e9"),
+                ["tooltip"] = new JsonObject { ["trigger"] = "axis" },
+                ["legend"] = new JsonObject { ["top"] = "bottom" },
+                ["grid"] = new JsonObject { ["left"]="10%", ["right"]="5%", ["top"]="10%", ["bottom"]="18%" },
+                ["xAxis"] = new JsonObject { ["type"]="category", ["data"]=new JsonArray(labels.Select(m => (JsonNode)m).ToArray()) },
+                ["yAxis"] = new JsonObject { ["type"]="value" },
+                ["series"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["name"]="Disbursed",
+                        ["type"]="line",
+                        ["smooth"]=true,
+                        ["symbol"]="circle",
+                        ["symbolSize"]=8,
+                        ["data"]=new JsonArray(disbArr.Select(v => (JsonNode)v).ToArray())
+                    }
+                }
+            }.ToJsonString();
+        }
+        else
+        {
+            optDisbursedLine = "{}";
+        }
+    }
+
+    RenderFragment TabPill(string key, string label, string icon) => @<button
+        class="@TabPillClass(key)"
+        @onclick="() => SelectedModule = key">
+        <span class="material-symbols-outlined text-[18px]">@icon</span>
+        <span class="text-sm font-semibold">@label</span>
+    </button>;
+
+    string TabPillClass(string key) => key == SelectedModule
+        ? "inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-indigo-900 border-b-2 border-indigo-900"
+        : "inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-400 hover:text-indigo-800";
+
+    string ModuleTitle() => SelectedModule switch
+    {
+        "loanflow" => "Loan Flow",
+        "loantypes" => "Loan Types",
+        "payments" => "Payments",
+        "kyc" => "KYC",
+        "amounts" => "Amounts",
+        _ => "Module"
+    };
+
+    string ModuleSubtitle() => SelectedModule switch
+    {
+        "loanflow" => "Applied vs Approved vs Pending vs Rejected",
+        "loantypes" => "By Type: Approved / Pending / Rejected + Total",
+        "payments" => "Success vs Failed",
+        "kyc" => "Approved / Pending / Rejected / Not Applied",
+        "amounts" => "Disbursed per month",
+        _ => ""
+    };
+
+
+    string ModuleChip() => SelectedModule switch
+    {
+        "loanflow" => "Trend",
+        "loantypes" => "Mix",
+        "payments" => "Txn",
+        "kyc" => "Status",
+        "amounts" => "Finance",
+        _ => ""
+    };
+
+    string ModuleIcon() => SelectedModule switch
+    {
+        "loanflow" => "timeline",
+        "loantypes" => "category",
+        "payments" => "payments",
+        "kyc" => "verified_user",
+        "amounts" => "query_stats",
+        _ => "insights"
+    };
+
+    string ModuleToneText() => SelectedModule switch
+    {
+        "loanflow" => "text-slate-800",
+        "loantypes" => "text-cyan-700",
+        "payments" => "text-emerald-700",
+        "kyc" => "text-sky-700",
+        "amounts" => "text-orange-700",
+        _ => "text-slate-700"
+    };
+
+    string ModuleToneBadge() => SelectedModule switch
+    {
+        "loanflow" => "bg-slate-900/5 text-slate-800 ring-slate-200",
+        "loantypes" => "bg-cyan-500/10 text-cyan-900 ring-cyan-500/20",
+        "payments" => "bg-emerald-500/10 text-emerald-900 ring-emerald-500/20",
+        "kyc" => "bg-sky-500/10 text-sky-900 ring-sky-500/20",
+        "amounts" => "bg-orange-500/10 text-orange-950 ring-orange-500/20",
+        _ => "bg-slate-900/5 text-slate-800 ring-slate-200"
+    };
+
+    RenderFragment KpiTile(string title, string value, string sub, string classes, string icon) => @<div class="rounded-2xl p-3 bg-white ring-1 ring-slate-200 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.4)]">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">@title</p>
+                <p class="mt-1 text-lg font-extrabold tracking-tight text-slate-900">@value</p>
+                <p class="mt-1 text-xs text-slate-600">@sub</p>
+            </div>
+            <span class="grid h-10 w-10 place-items-center rounded-2xl ring-1 @classes shadow-sm">
+                <span class="material-symbols-outlined text-[18px]">@icon</span>
+            </span>
+        </div>
+    </div>;
+
+    string CompactMoney(decimal amount)
+    {
+        if (amount >= 1_00_00_000m) return $"₹{(amount / 1_00_00_000m):0.##} Cr";
+        if (amount >= 1_00_000m) return $"₹{(amount / 1_00_000m):0.##} L";
+        if (amount >= 1_000m) return $"₹{(amount / 1_000m):0.##} K";
+        return $"₹{amount:0}";
+    }
+}
